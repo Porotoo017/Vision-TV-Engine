@@ -1,5 +1,7 @@
--keep class com.vision.tv.** { *; }
--keep class androidx.media3.** { *; }
--keepclasseswithmembers class * { @dagger.hilt.android.* <methods>; }
--dontwarn androidx.media3.**
--dontwarn okio.**
+-keep class * { *; }
+-dontwarn okhttp3.**
+-dontwarn retrofit2.**
+-dontwarn kotlinx.coroutines.**
+-keep class androidx.room.** { *; }
+-keep class com.google.gson.** { *; }
+-keep class com.google.android.gms.cast.** { *; }
