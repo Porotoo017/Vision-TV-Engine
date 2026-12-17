@@ -6,6 +6,7 @@ import com.vision.tv.data.dao.FavoriteDao
 import com.vision.tv.data.dao.PlaylistDao
 import com.vision.tv.data.dao.WatchHistoryDao
 import com.vision.tv.data.model.Channel
+import com.vision.tv.data.model.ContinueWatching
 import com.vision.tv.data.model.Playlist
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -56,7 +57,7 @@ class ChannelRepository @Inject constructor(
 
     fun getFavoriteIds(): Flow<List<String>> = favoriteDao.getChannelIds()
 
-    fun getContinueWatching(limit: Int = 20) = continueWatchingDao.getRecent(limit)
+    suspend fun getContinueWatching(limit: Int = 20): List<ContinueWatching> = continueWatchingDao.getRecent(limit)
 
     fun getWatchHistory() = watchHistoryDao.getAll()
 
