@@ -6,15 +6,15 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "channels",
-    indices = [Index(value = ["tvgId"], unique = true)]
+    indices = [Index("groupName"), Index("playlistId"), Index("name")]
 )
 data class Channel(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val tvgId: String,
     val name: String,
     val url: String,
+    val groupName: String,
     val logo: String?,
-    val language: String?,
-    val playlistId: Long?,
-    val urlParams: String?
+    val tvgId: String?,
+    val playlistId: String,
+    val urlParams: Map<String, String> = emptyMap()
 )
