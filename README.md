@@ -1,2 +1,7 @@
 # Vision-TV-Engine
-Engine de streaming de alto rendimiento para Android TV y Chromecast con integración de datos en tiempo real.
+Motor de streaming nativo para Android TV/Chromecast.
+
+## Stack
+- Backend: Go (Media Middleware)
+- Player: Media3 (ExoPlayer)
+- UI: Jetpack Compose for TV
