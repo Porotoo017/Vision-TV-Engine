@@ -36,7 +36,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
 import com.vision.tv.data.model.Channel
 import com.vision.tv.ui.home.HomeViewModel
 
@@ -45,7 +44,7 @@ import com.vision.tv.ui.home.HomeViewModel
 fun HomeScreen(
     onChannelClick: (String) -> Unit,
     onOpenSettings: () -> Unit,
-    viewModel: HomeViewModel = hiltViewModel()
+    viewModel: HomeViewModel
 ) {
     val state by viewModel.state.collectAsState()
     var searchQuery by remember { mutableStateOf("") }

@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 
@@ -44,7 +43,7 @@ import androidx.media3.ui.PlayerView
 fun PlayerScreen(
     url: String,
     onBack: () -> Unit,
-    viewModel: PlayerViewModel = hiltViewModel()
+    viewModel: PlayerViewModel
 ) {
     val controllerState by viewModel.playerState.collectAsState()
     val playerFocusRequester = remember { FocusRequester() }

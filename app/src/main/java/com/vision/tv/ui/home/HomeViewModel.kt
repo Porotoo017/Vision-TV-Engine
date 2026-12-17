@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -26,9 +27,16 @@ class HomeViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            repository.getChannels().collect { list ->
-                _state.value = HomeUiState(isLoading = false, channels = list)
-            }
+            repository.getChannels()
+                .catch { throwable ->
+                    _state.value = HomeUiState(
+                        isLoading = false,
+                        error = throwable.message ?: "Error leyendo canales locales."
+                    )
+                }
+                .collect { list ->
+                    _state.value = HomeUiState(isLoading = false, channels = list)
+                }
         }
     }
 }
