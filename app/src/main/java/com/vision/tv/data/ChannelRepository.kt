@@ -6,7 +6,10 @@ import com.vision.tv.data.dao.FavoriteDao
 import com.vision.tv.data.dao.PlaylistDao
 import com.vision.tv.data.dao.WatchHistoryDao
 import com.vision.tv.data.model.Channel
+import com.vision.tv.data.model.Playlist
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,10 +27,23 @@ class ChannelRepository @Inject constructor(
     fun searchChannels(query: String): Flow<List<Channel>> = channelDao.search(query)
 
     suspend fun addPlaylist(url: String, name: String): Result<Int> = runCatching {
-        val content = apiService.getPlaylist(url).string()
-        val channels = M3UParser.parse(content)
-        channelDao.insertAll(channels)
-        channels.size
+        withContext(Dispatchers.IO) {
+            val content = apiService.getPlaylist(url).use { it.string() }
+            val channels = M3UParser.parse(content)
+            require(channels.isNotEmpty()) {
+                "No se encontraron canales válidos en la lista M3U."
+            }
+            channelDao.insertAll(channels)
+            playlistDao.insert(
+                Playlist(
+                    name = name,
+                    url = url,
+                    lastRefreshed = System.currentTimeMillis(),
+                    enabled = true
+                )
+            )
+            channels.size
+        }
     }
 
     suspend fun toggleFavorite(channelId: String) {

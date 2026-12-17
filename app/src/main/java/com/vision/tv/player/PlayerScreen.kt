@@ -121,7 +121,7 @@ fun PlayerScreen(
             Text("← Volver")
         }
 
-        when (controllerState) {
+        when (val state = controllerState) {
             is PlayerState.Buffering -> {
                 Surface(
                     color = Color.Black.copy(alpha = 0.78f),
@@ -164,7 +164,7 @@ fun PlayerScreen(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Reintentando (${controllerState.attempt}/${controllerState.max})...",
+                            text = "Reintentando (${state.attempt}/${state.max})...",
                             color = Color.White,
                             style = MaterialTheme.typography.bodyLarge
                         )
@@ -191,7 +191,7 @@ fun PlayerScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = controllerState.code,
+                            text = state.code,
                             color = Color.White.copy(alpha = 0.85f),
                             style = MaterialTheme.typography.bodySmall
                         )

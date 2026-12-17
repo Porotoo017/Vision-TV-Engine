@@ -36,7 +36,10 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     // Se eliminó composeOptions porque ahora lo maneja el plugin de Kotlin 2.0
 
     packaging {
