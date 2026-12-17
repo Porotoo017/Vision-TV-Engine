@@ -1,0 +1,5 @@
+-keep class com.vision.tv.** { *; }
+-keep class androidx.media3.** { *; }
+-keepclasseswithmembers class * { @dagger.hilt.android.* <methods>; }
+-dontwarn androidx.media3.**
+-dontwarn okio.**
