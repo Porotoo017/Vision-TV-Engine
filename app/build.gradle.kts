@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.vision.tv"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.vision.tv"
@@ -55,7 +55,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    // Versiones corregidas a 1.0.0 (estables)
     implementation("androidx.tv:tv-foundation:1.0.0")
     implementation("androidx.tv:tv-material:1.0.0")
 
