@@ -55,8 +55,8 @@ interface WatchHistoryDao {
     @Query("SELECT * FROM watch_history")
     fun getAll(): Flow<List<WatchHistory>>
 
-    @Query("UPDATE watch_history SET timestamp = :timestamp WHERE channelId = :channelId")
-    suspend fun markFinished(channelId: String, timestamp: Long = System.currentTimeMillis())
+    @Query("UPDATE watch_history SET timestamp = (CAST(strftime('%s','now') AS INTEGER) * 1000) WHERE channelId = :channelId")
+    suspend fun markFinished(channelId: String)
 }
 
 @Dao
