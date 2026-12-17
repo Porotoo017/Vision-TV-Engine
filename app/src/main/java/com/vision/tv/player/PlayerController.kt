@@ -5,57 +5,80 @@ import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @OptIn(UnstableApi::class)
 @Singleton
 class PlayerController @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val exoPlayer: ExoPlayer
 ) {
-    private var exoPlayer: ExoPlayer? = null
-    private val _isPlaying = MutableStateFlow(false)
-    val isPlaying = _isPlaying.asStateFlow()
+    sealed class PlayerState {
+        object Idle : PlayerState()
+        object Buffering : PlayerState()
+        object Ready : PlayerState()
+        data class Error(val message: String) : PlayerState()
+    }
 
-    fun getPlayer(): ExoPlayer {
-        if (exoPlayer == null) {
-            val dataSourceFactory = DefaultHttpDataSource.Factory()
-                .setUserAgent("Mozilla/5.0 (Android 14) Chrome/128.0.0.0 Mobile Safari/537.36")
-            
-            exoPlayer = ExoPlayer.Builder(context)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
-                .build()
-                .apply {
-                    addListener(object : Player.Listener {
-                        override fun onIsPlayingChanged(isPlaying: Boolean) {
-                            _isPlaying.value = isPlaying
-                        }
-                    })
+    private val _state = MutableStateFlow<PlayerState>(PlayerState.Idle)
+    val state: StateFlow<PlayerState> = _state
+
+    private var retryCount = 0
+    private val maxRetries = 3
+    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+
+    init {
+        exoPlayer.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                when (playbackState) {
+                    Player.STATE_READY -> {
+                        _state.value = PlayerState.Ready
+                        retryCount = 0
+                    }
+                    Player.STATE_BUFFERING -> _state.value = PlayerState.Buffering
+                    Player.STATE_IDLE -> _state.value = PlayerState.Idle
                 }
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                Timber.e(error, "Player error")
+                handleError()
+            }
+        })
+    }
+
+    private fun handleError() {
+        if (retryCount < maxRetries) {
+            retryCount++
+            scope.launch {
+                delay(2000L * retryCount)
+                exoPlayer.prepare()
+            }
+        } else {
+            _state.value = PlayerState.Error("Error de reproducción")
         }
-        return exoPlayer!!
     }
 
     fun play(url: String) {
-        if (url.isBlank()) return
         val mediaItem = MediaItem.fromUri(url)
-        getPlayer().setMediaItem(mediaItem)
-        getPlayer().prepare()
-        getPlayer().playWhenReady = true
+        exoPlayer.setMediaItem(mediaItem)
+        exoPlayer.prepare()
+        exoPlayer.playWhenReady = true
     }
 
     fun stop() {
-        exoPlayer?.stop()
+        exoPlayer.stop()
     }
 
     fun release() {
-        exoPlayer?.release()
-        exoPlayer = null
+        exoPlayer.release()
+        scope.cancel()
     }
 }
