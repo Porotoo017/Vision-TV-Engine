@@ -18,13 +18,14 @@ object M3UParser {
 
     fun parse(content: String): List<Channel> {
         val channels = mutableListOf<Channel>()
+        val seenIds = HashSet<String>()
         var name = ""
         var logo: String? = null
         var group: String? = null
         var tvgId: String? = null
         var tvgName: String? = null
 
-        content.lines().forEach { rawLine ->
+        content.lineSequence().forEach { rawLine ->
             val line = rawLine.trim()
             if (line.startsWith("#EXTINF:")) {
                 name = line.substringAfter(",", "").trim()
@@ -39,15 +40,19 @@ object M3UParser {
                 if (!urlPart.startsWith("http://") && !urlPart.startsWith("https://")) return@forEach
 
                 val stableId = tvgId?.takeIf { it.isNotBlank() } ?: sha256(urlPart)
-                if (channels.any { it.id == stableId }) return@forEach
+                if (!seenIds.add(stableId)) return@forEach
+
+                val resolvedName = tvgName?.takeIf { it.isNotBlank() }
+                    ?: name.takeIf { it.isNotBlank() }
+                    ?: urlPart
 
                 channels.add(
                     Channel(
                         id = stableId,
-                        name = tvgName?.takeIf { it.isNotBlank() } ?: name,
+                        name = resolvedName,
                         url = urlPart,
-                        logoUrl = logo,
-                        group = group ?: "General"
+                        logoUrl = logo?.takeIf { it.isNotBlank() },
+                        group = group?.takeIf { it.isNotBlank() } ?: "General"
                     )
                 )
             }

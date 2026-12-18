@@ -4,6 +4,7 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -42,7 +43,11 @@ class PreloadManager @Inject constructor(
         var total = 0
         DEFAULT_PLAYLISTS.forEach { (url, name) ->
             val result = repository.addPlaylist(url, name)
-            result.onSuccess { count -> total += count }
+            result.onSuccess { count ->
+                total += count
+            }.onFailure { err ->
+                Timber.w(err, "No se pudo precargar %s", name)
+            }
         }
         total
     }

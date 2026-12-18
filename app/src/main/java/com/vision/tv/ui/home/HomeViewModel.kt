@@ -9,11 +9,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class HomeUiState(
     val isLoading: Boolean = true,
+    val isPreloading: Boolean = false,
     val error: String? = null,
     val channels: List<Channel> = emptyList()
 )
@@ -28,15 +31,42 @@ class HomeViewModel @Inject constructor(
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            if (!preloadManager.wasPreloaded()) {
-                preloadManager.preloadAll()
-                preloadManager.markPreloaded()
+        val shouldPreload = !preloadManager.wasPreloaded()
+        if (shouldPreload) {
+            _state.update { it.copy(isPreloading = true) }
+            viewModelScope.launch {
+                val total = runCatching { preloadManager.preloadAll() }.getOrDefault(0)
+                if (total > 0) {
+                    preloadManager.markPreloaded()
+                }
+                _state.update { current ->
+                    current.copy(
+                        isPreloading = false,
+                        isLoading = false
+                    )
+                }
             }
+        }
 
-            repository.getChannels().collect { list ->
-                _state.value = HomeUiState(isLoading = false, channels = list)
-            }
+        viewModelScope.launch {
+            repository.getChannels()
+                .catch { throwable ->
+                    _state.update { current ->
+                        current.copy(
+                            isLoading = false,
+                            error = throwable.message ?: "Error al cargar canales"
+                        )
+                    }
+                }
+                .collect { list ->
+                    _state.update { current ->
+                        current.copy(
+                            isLoading = list.isEmpty() && current.isPreloading,
+                            error = null,
+                            channels = list
+                        )
+                    }
+                }
         }
     }
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,7 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -34,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,7 +53,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.vision.tv.data.model.Channel
 import com.vision.tv.ui.home.HomeViewModel
@@ -61,7 +62,7 @@ import com.vision.tv.ui.theme.VisionColors
 fun HomeScreen(
     onChannelClick: (String) -> Unit,
     onOpenSettings: () -> Unit,
-    viewModel: HomeViewModel = hiltViewModel()
+    viewModel: HomeViewModel
 ) {
     val state by viewModel.state.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
@@ -85,91 +86,59 @@ fun HomeScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(VisionColors.Background)
     ) {
+        val isCompact = maxWidth < 700.dp
+        val horizontalPad = if (isCompact) 16.dp else 32.dp
+        val gridMinSize = if (isCompact) 150.dp else 210.dp
+
         Column(modifier = Modifier.fillMaxSize()) {
 
             // ============ TOP BAR ============
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 32.dp, vertical = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+            if (isCompact) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPad, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Logo con gradiente
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        VisionColors.Primary,
-                                        VisionColors.Accent
-                                    )
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "V",
-                            color = Color.White,
-                            fontWeight = FontWeight.Black,
-                            style = MaterialTheme.typography.headlineSmall
-                        )
+                        BrandHeader(channelCount = state.channels.size)
+                        SettingsHeaderButton(onClick = onOpenSettings)
                     }
-                    Column {
-                        Text(
-                            text = "Vision TV",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = VisionColors.TextPrimary
-                        )
-                        Text(
-                            text = "${state.channels.size} canales disponibles",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = VisionColors.TextSecondary
-                        )
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedTextField(
+                    SearchChannelField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        modifier = Modifier.width(380.dp),
-                        singleLine = true,
-                        placeholder = {
-                            Text(
-                                text = "🔍  Buscar canal o categoría...",
-                                color = VisionColors.TextTertiary
-                            )
-                        },
-                        shape = RoundedCornerShape(14.dp)
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Button(
-                        onClick = onOpenSettings,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = VisionColors.SurfaceElevated,
-                            contentColor = VisionColors.TextPrimary
-                        )
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPad, vertical = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    BrandHeader(channelCount = state.channels.size)
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = "⚙  Ajustes",
-                            fontWeight = FontWeight.SemiBold
+                        SearchChannelField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            modifier = Modifier.widthIn(min = 240.dp, max = 380.dp)
                         )
+                        SettingsHeaderButton(onClick = onOpenSettings)
                     }
                 }
             }
@@ -177,7 +146,7 @@ fun HomeScreen(
             // ============ CATEGORÍAS ============
             if (groups.isNotEmpty()) {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 32.dp),
+                    contentPadding = PaddingValues(horizontal = horizontalPad),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.padding(bottom = 12.dp)
                 ) {
@@ -224,7 +193,7 @@ fun HomeScreen(
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(16.dp),
-                            modifier = Modifier.padding(32.dp)
+                            modifier = Modifier.padding(horizontalPad)
                         ) {
                             Text(
                                 text = if (state.channels.isEmpty()) "📡" else "🔎",
@@ -265,8 +234,8 @@ fun HomeScreen(
 
                 else -> {
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 210.dp),
-                        contentPadding = PaddingValues(32.dp),
+                        columns = GridCells.Adaptive(minSize = gridMinSize),
+                        contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.fillMaxSize()
@@ -284,6 +253,98 @@ fun HomeScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BrandHeader(channelCount: Int) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            VisionColors.Primary,
+                            VisionColors.Accent
+                        )
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "V",
+                color = Color.White,
+                fontWeight = FontWeight.Black,
+                style = MaterialTheme.typography.headlineSmall
+            )
+        }
+        Column {
+            Text(
+                text = "Vision TV",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = VisionColors.TextPrimary
+            )
+            Text(
+                text = "$channelCount canales disponibles",
+                style = MaterialTheme.typography.bodySmall,
+                color = VisionColors.TextSecondary
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchChannelField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        singleLine = true,
+        placeholder = {
+            Text(
+                text = "🔍  Buscar canal o categoría...",
+                color = VisionColors.TextTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        trailingIcon = if (value.isNotEmpty()) {
+            {
+                TextButton(onClick = { onValueChange("") }) {
+                    Text("✕", color = VisionColors.TextSecondary)
+                }
+            }
+        } else {
+            null
+        },
+        shape = RoundedCornerShape(14.dp)
+    )
+}
+
+@Composable
+private fun SettingsHeaderButton(onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = VisionColors.SurfaceElevated,
+            contentColor = VisionColors.TextPrimary
+        )
+    ) {
+        Text(
+            text = "⚙  Ajustes",
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 
@@ -410,7 +471,8 @@ private fun PremiumChannelCard(
             ) {
                 Surface(
                     color = VisionColors.Primary.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(6.dp)
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Text(
                         text = channel.group?.takeIf { it.isNotBlank() } ?: "General",
@@ -422,6 +484,8 @@ private fun PremiumChannelCard(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
+
+                Spacer(Modifier.size(8.dp))
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

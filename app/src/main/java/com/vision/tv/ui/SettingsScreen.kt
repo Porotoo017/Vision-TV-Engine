@@ -3,6 +3,7 @@ package com.vision.tv.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,155 +35,186 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import com.vision.tv.ui.theme.VisionColors
 
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel
 ) {
     val state by viewModel.uiState.collectAsState()
 
     BackHandler(onBack = onBack)
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
-            .padding(32.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .background(VisionColors.Background)
     ) {
-        OutlinedButton(onClick = onBack) {
-            Text("← Volver")
-        }
+        val isCompact = maxWidth < 600.dp
+        val horizontalPad = if (isCompact) 16.dp else 32.dp
 
-        Text(
-            text = "Configuración de Listas M3U",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = Color.White
-        )
-
-        Text(
-            text = "Canales argentinos preinstalados",
-            style = MaterialTheme.typography.titleMedium,
-            color = Color.White
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = horizontalPad, vertical = 24.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Button(
-                onClick = { viewModel.loadArgentinaMain() },
-                enabled = !state.isLoading,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("🇦🇷 Principales (Telefe, 13, 9, América)")
+            OutlinedButton(onClick = onBack) {
+                Text("← Volver")
+            }
+
+            Text(
+                text = "Configuración de Listas M3U",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+
+            Text(
+                text = "Canales argentinos preinstalados",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White
+            )
+
+            if (isCompact) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = { viewModel.loadArgentinaMain() },
+                        enabled = !state.isLoading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("🇦🇷 Principales (Telefe, 13, 9, América)")
+                    }
+
+                    OutlinedButton(
+                        onClick = { viewModel.loadArgentinaFull() },
+                        enabled = !state.isLoading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("🇦🇷 Argentina completa (+200 / TyC)")
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Button(
+                        onClick = { viewModel.loadArgentinaMain() },
+                        enabled = !state.isLoading,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("🇦🇷 Principales (Telefe, 13, 9, América)")
+                    }
+
+                    OutlinedButton(
+                        onClick = { viewModel.loadArgentinaFull() },
+                        enabled = !state.isLoading,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("🇦🇷 Argentina completa (+200 / TyC)")
+                    }
+                }
             }
 
             OutlinedButton(
-                onClick = { viewModel.loadArgentinaFull() },
+                onClick = { viewModel.loadWorldList() },
                 enabled = !state.isLoading,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("🇦🇷 Argentina completa (+200 / TyC)")
-            }
-        }
-
-        OutlinedButton(
-            onClick = { viewModel.loadWorldList() },
-            enabled = !state.isLoading,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("🌎 Cargar IPTV-org Mundial")
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = "O pegar una URL M3U personalizada (Flow, Telecentro, DirecTV, etc.)",
-            style = MaterialTheme.typography.titleMedium,
-            color = Color.White
-        )
-
-        OutlinedTextField(
-            value = state.urlInput,
-            onValueChange = viewModel::updateUrl,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("URL de la lista M3U") },
-            placeholder = { Text("https://ejemplo.com/lista.m3u") },
-            singleLine = true,
-            enabled = !state.isLoading,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Uri,
-                imeAction = ImeAction.Done
-            ),
-            keyboardActions = KeyboardActions(
-                onDone = { viewModel.submitPlaylist() }
-            )
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Button(
-                onClick = { viewModel.submitPlaylist() },
-                enabled = !state.isLoading,
-                modifier = Modifier.weight(1f)
-            ) {
-                if (state.isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = Color.White
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                }
-                Text("Agregar lista manual")
-            }
-        }
-
-        state.message?.let { feedback ->
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = if (state.isError) Color(0xFF5C1A1A) else Color(0xFF1A3A5C)
-                ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = feedback,
-                    modifier = Modifier.padding(16.dp),
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Text("🌎 Cargar IPTV-org Mundial")
             }
-        }
 
-        Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E1E)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            Text(
+                text = "O pegar una URL M3U personalizada (Flow, Telecentro, DirecTV, etc.)",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White
+            )
+
+            OutlinedTextField(
+                value = state.urlInput,
+                onValueChange = viewModel::updateUrl,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("URL de la lista M3U") },
+                placeholder = { Text("https://ejemplo.com/lista.m3u") },
+                singleLine = true,
+                enabled = !state.isLoading,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = { viewModel.submitPlaylist() }
+                )
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Aviso legal",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                Text(
-                    text = "Esta app solo reproduce listas M3U que el usuario carga. El usuario es responsable de las fuentes.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.LightGray
-                )
+                Button(
+                    onClick = { viewModel.submitPlaylist() },
+                    enabled = !state.isLoading,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (state.isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = Color.White
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Text("Agregar lista manual")
+                }
+            }
+
+            state.message?.let { feedback ->
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (state.isError) Color(0xFF5C1A1A) else Color(0xFF1A3A5C)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = feedback,
+                        modifier = Modifier.padding(16.dp),
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = VisionColors.SurfaceElevated),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Aviso legal",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "Esta app solo reproduce listas M3U que el usuario carga. El usuario es responsable de las fuentes.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = VisionColors.TextSecondary
+                    )
+                }
             }
         }
     }
