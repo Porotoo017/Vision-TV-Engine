@@ -27,8 +27,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -64,11 +66,24 @@ import com.vision.tv.ui.theme.VisionColors
 
 private enum class MagisSection(val label: String, val icon: String) {
     HOME("Inicio", "🏠"),
-    LIVE_TV("TV en Vivo", "📺"),
+    ARGENTINA("TV Argentina", "🇦🇷"),
+    SPORTS("Deportes", "⚽"),
+    NEWS("Noticias", "📰"),
     MOVIES("Películas", "🎬"),
     SERIES("Series", "🍿"),
+    DOCS("Documentales", "🌍"),
+    KIDS("Dibujos", "🧸"),
+    ANIME("Animé", "⛩️"),
     FAVORITES("Favoritos", "⭐")
 }
+
+private val MOBILE_BOTTOM_SECTIONS = listOf(
+    MagisSection.HOME,
+    MagisSection.SPORTS,
+    MagisSection.MOVIES,
+    MagisSection.SERIES,
+    MagisSection.FAVORITES
+)
 
 @Composable
 fun HomeScreen(
@@ -79,19 +94,24 @@ fun HomeScreen(
     val state by viewModel.state.collectAsState()
     var activeSection by remember { mutableStateOf(MagisSection.HOME) }
     var searchQuery by remember { mutableStateOf("") }
-    var liveGroupFilter by remember { mutableStateOf<String?>(null) }
     var movieFilter by remember { mutableStateOf("Todas") }
     var seriesFilter by remember { mutableStateOf("Todas") }
+    var docsFilter by remember { mutableStateOf("Todos") }
+    var kidsFilter by remember { mutableStateOf("Todos") }
+    var animeFilter by remember { mutableStateOf("Todos") }
 
-    // Categorización estilo Magis TV
+    // Categorías estrictamente separadas estilo Magis TV
     val argentinaMain = remember(state.channels) {
-        state.channels.filter { it.group.equals("Argentina", ignoreCase = true) }
-    }
-    val newsChannels = remember(state.channels) {
-        state.channels.filter { it.group.equals("Noticias", ignoreCase = true) }
+        state.channels.filter {
+            val g = it.group.orEmpty()
+            g.equals("Argentina", ignoreCase = true) || g.equals("Música", ignoreCase = true)
+        }
     }
     val sportsChannels = remember(state.channels) {
         state.channels.filter { it.group.equals("Deportes", ignoreCase = true) }
+    }
+    val newsChannels = remember(state.channels) {
+        state.channels.filter { it.group.equals("Noticias", ignoreCase = true) }
     }
     val movieChannels = remember(state.channels) {
         state.channels.filter {
@@ -107,30 +127,33 @@ fun HomeScreen(
             g.equals("Series VOD", ignoreCase = true) ||
                 g.equals("Series", ignoreCase = true) ||
                 g.equals("Novelas", ignoreCase = true) ||
-                g.equals("Comedia", ignoreCase = true) ||
-                g.equals("Anime", ignoreCase = true)
+                g.equals("Comedia", ignoreCase = true)
         }.sortedByDescending { it.group.equals("Series VOD", ignoreCase = true) }
+    }
+    val docsChannels = remember(state.channels) {
+        state.channels.filter {
+            val g = it.group.orEmpty()
+            g.equals("Documentales VOD", ignoreCase = true) ||
+                g.equals("Documentales", ignoreCase = true)
+        }.sortedByDescending { it.group.equals("Documentales VOD", ignoreCase = true) }
     }
     val kidsChannels = remember(state.channels) {
         state.channels.filter {
             val g = it.group.orEmpty()
-            g.equals("Infantil", ignoreCase = true) || g.equals("Anime", ignoreCase = true)
-        }
+            g.equals("Dibujos VOD", ignoreCase = true) ||
+                g.equals("Dibujos Animados", ignoreCase = true) ||
+                g.equals("Infantil", ignoreCase = true)
+        }.sortedByDescending { it.group.equals("Dibujos VOD", ignoreCase = true) }
     }
-    val liveTvChannels = remember(state.channels) {
-        state.channels.filterNot {
+    val animeChannels = remember(state.channels) {
+        state.channels.filter {
             val g = it.group.orEmpty()
-            g.equals("Películas VOD", ignoreCase = true) || g.equals("Series VOD", ignoreCase = true)
-        }
+            g.equals("Animé VOD", ignoreCase = true) ||
+                g.equals("Animé", ignoreCase = true) ||
+                g.equals("Anime", ignoreCase = true)
+        }.sortedByDescending { it.group.equals("Animé VOD", ignoreCase = true) }
     }
-    val liveGroups = remember(liveTvChannels) {
-        val preferred = listOf(
-            "Argentina", "Noticias", "Deportes", "Entretenimiento",
-            "Películas", "Series", "Novelas", "Comedia", "Infantil", "Anime", "Música"
-        )
-        val present = liveTvChannels.mapNotNull { it.group?.takeIf { g -> g.isNotBlank() } }.toSet()
-        preferred.filter { it in present } + (present - preferred.toSet()).sorted()
-    }
+
     val favoriteChannels = remember(state.channels, state.favoriteIds) {
         state.channels.filter { it.id in state.favoriteIds }
     }
@@ -159,22 +182,24 @@ fun HomeScreen(
         val gridMinSize = if (isCompact) 156.dp else 205.dp
 
         if (isCompact) {
-            // ============ MODO CELULAR (BOTTOM BAR + TOP HEADER) ============
+            // ============ MODO CELULAR (TOP HEADER + TIRA SEPARADA DE CATEGORÍAS + BOTTOM BAR) ============
             Column(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(VisionColors.Sidebar)
-                        .padding(horizontal = horizontalPad, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(top = 10.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = horizontalPad),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         MagisLogoRow(
-                            subtitle = if (state.isPreloading) "Actualizando..." else "${state.channels.size} disponibles"
+                            subtitle = if (state.isPreloading) "Actualizando..." else "${state.channels.size} señales y títulos"
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CompactIconButton(
@@ -191,8 +216,28 @@ fun HomeScreen(
                     MagisSearchBar(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = horizontalPad)
                     )
+
+                    // Tira horizontal de estilos separados (1 toque por género)
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = horizontalPad),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(MagisSection.entries, key = { "top_tab_${it.name}" }) { sec ->
+                            val selected = activeSection == sec && searchQuery.isBlank()
+                            CategoryChip(
+                                label = "${sec.icon} ${sec.label}",
+                                selected = selected,
+                                onClick = {
+                                    searchQuery = ""
+                                    activeSection = sec
+                                }
+                            )
+                        }
+                    }
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -203,19 +248,23 @@ fun HomeScreen(
                         searchResults = searchResults,
                         heroChannel = heroChannel,
                         argentinaMain = argentinaMain,
-                        newsChannels = newsChannels,
                         sportsChannels = sportsChannels,
+                        newsChannels = newsChannels,
                         movieChannels = movieChannels,
                         seriesChannels = seriesChannels,
+                        docsChannels = docsChannels,
                         kidsChannels = kidsChannels,
-                        liveTvChannels = liveTvChannels,
-                        liveGroups = liveGroups,
-                        liveGroupFilter = liveGroupFilter,
-                        onSelectLiveGroup = { liveGroupFilter = it },
+                        animeChannels = animeChannels,
                         movieFilter = movieFilter,
                         onSelectMovieFilter = { movieFilter = it },
                         seriesFilter = seriesFilter,
                         onSelectSeriesFilter = { seriesFilter = it },
+                        docsFilter = docsFilter,
+                        onSelectDocsFilter = { docsFilter = it },
+                        kidsFilter = kidsFilter,
+                        onSelectKidsFilter = { kidsFilter = it },
+                        animeFilter = animeFilter,
+                        onSelectAnimeFilter = { animeFilter = it },
                         favoriteChannels = favoriteChannels,
                         horizontalPad = horizontalPad,
                         gridMinSize = gridMinSize,
@@ -225,20 +274,19 @@ fun HomeScreen(
                             activeSection = sec
                         },
                         onChannelClick = onChannelClick,
-                        onToggleFavorite = viewModel::toggleFavorite,
-                        onOpenSettings = onOpenSettings
+                        onToggleFavorite = viewModel::toggleFavorite
                     )
                 }
 
-                // Magis Bottom Nav Bar
+                // Bottom Bar rápido (5 accesos directos ergonómicos)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(VisionColors.Sidebar)
-                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                        .padding(horizontal = 6.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    MagisSection.entries.forEach { sec ->
+                    MOBILE_BOTTOM_SECTIONS.forEach { sec ->
                         val selected = activeSection == sec && searchQuery.isBlank()
                         Surface(
                             modifier = Modifier
@@ -252,7 +300,7 @@ fun HomeScreen(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Column(
-                                modifier = Modifier.padding(vertical = 6.dp),
+                                modifier = Modifier.padding(vertical = 5.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(text = sec.icon, style = MaterialTheme.typography.titleMedium)
@@ -270,21 +318,26 @@ fun HomeScreen(
                 }
             }
         } else {
-            // ============ MODO ANDROID TV / TABLET (SIDEBAR LATERAL ESTILO MAGIS TV) ============
+            // ============ MODO ANDROID TV / TABLET (SIDEBAR LATERAL CON TODOS LOS GÉNEROS SEPARADOS) ============
             Row(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier
-                        .width(210.dp)
+                        .width(220.dp)
                         .fillMaxHeight()
                         .background(VisionColors.Sidebar)
-                        .padding(16.dp),
+                        .padding(14.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
                         MagisLogoRow(
                             subtitle = if (state.isPreloading) "Actualizando..." else "${state.channels.size} señales"
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(10.dp))
 
                         MagisSection.entries.forEach { sec ->
                             val selected = activeSection == sec && searchQuery.isBlank()
@@ -300,7 +353,10 @@ fun HomeScreen(
                         }
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier.padding(top = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         SidebarNavItem(
                             icon = if (state.isPreloading) "⏳" else "🔄",
                             label = "Actualizar",
@@ -320,7 +376,7 @@ fun HomeScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = horizontalPad, vertical = 16.dp),
+                            .padding(horizontal = horizontalPad, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -336,7 +392,7 @@ fun HomeScreen(
                                 color = VisionColors.TextPrimary
                             )
                             Text(
-                                text = "Argentina HD • Películas • Series • Deportes",
+                                text = "Deportes • Películas • Series • Noticias • Documentales • Dibujos • Animé",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = VisionColors.TextSecondary
                             )
@@ -357,19 +413,23 @@ fun HomeScreen(
                             searchResults = searchResults,
                             heroChannel = heroChannel,
                             argentinaMain = argentinaMain,
-                            newsChannels = newsChannels,
                             sportsChannels = sportsChannels,
+                            newsChannels = newsChannels,
                             movieChannels = movieChannels,
                             seriesChannels = seriesChannels,
+                            docsChannels = docsChannels,
                             kidsChannels = kidsChannels,
-                            liveTvChannels = liveTvChannels,
-                            liveGroups = liveGroups,
-                            liveGroupFilter = liveGroupFilter,
-                            onSelectLiveGroup = { liveGroupFilter = it },
+                            animeChannels = animeChannels,
                             movieFilter = movieFilter,
                             onSelectMovieFilter = { movieFilter = it },
                             seriesFilter = seriesFilter,
                             onSelectSeriesFilter = { seriesFilter = it },
+                            docsFilter = docsFilter,
+                            onSelectDocsFilter = { docsFilter = it },
+                            kidsFilter = kidsFilter,
+                            onSelectKidsFilter = { kidsFilter = it },
+                            animeFilter = animeFilter,
+                            onSelectAnimeFilter = { animeFilter = it },
                             favoriteChannels = favoriteChannels,
                             horizontalPad = horizontalPad,
                             gridMinSize = gridMinSize,
@@ -379,8 +439,7 @@ fun HomeScreen(
                                 activeSection = sec
                             },
                             onChannelClick = onChannelClick,
-                            onToggleFavorite = viewModel::toggleFavorite,
-                            onOpenSettings = onOpenSettings
+                            onToggleFavorite = viewModel::toggleFavorite
                         )
                     }
                 }
@@ -397,27 +456,30 @@ private fun MagisMainContent(
     searchResults: List<Channel>,
     heroChannel: Channel?,
     argentinaMain: List<Channel>,
-    newsChannels: List<Channel>,
     sportsChannels: List<Channel>,
+    newsChannels: List<Channel>,
     movieChannels: List<Channel>,
     seriesChannels: List<Channel>,
+    docsChannels: List<Channel>,
     kidsChannels: List<Channel>,
-    liveTvChannels: List<Channel>,
-    liveGroups: List<String>,
-    liveGroupFilter: String?,
-    onSelectLiveGroup: (String?) -> Unit,
+    animeChannels: List<Channel>,
     movieFilter: String,
     onSelectMovieFilter: (String) -> Unit,
     seriesFilter: String,
     onSelectSeriesFilter: (String) -> Unit,
+    docsFilter: String,
+    onSelectDocsFilter: (String) -> Unit,
+    kidsFilter: String,
+    onSelectKidsFilter: (String) -> Unit,
+    animeFilter: String,
+    onSelectAnimeFilter: (String) -> Unit,
     favoriteChannels: List<Channel>,
     horizontalPad: androidx.compose.ui.unit.Dp,
     gridMinSize: androidx.compose.ui.unit.Dp,
     isCompact: Boolean,
     onNavigate: (MagisSection) -> Unit,
     onChannelClick: (String) -> Unit,
-    onToggleFavorite: (String) -> Unit,
-    onOpenSettings: () -> Unit
+    onToggleFavorite: (String) -> Unit
 ) {
     when {
         state.isLoading && state.channels.isEmpty() -> {
@@ -426,7 +488,7 @@ private fun MagisMainContent(
                     CircularProgressIndicator(color = VisionColors.Primary)
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        text = "Cargando señales actualizadas...",
+                        text = "Cargando señales, logos y portadas...",
                         color = VisionColors.TextSecondary
                     )
                 }
@@ -438,7 +500,7 @@ private fun MagisMainContent(
                 EmptyStateBox(
                     icon = "🔎",
                     title = "Sin resultados para \"$searchQuery\"",
-                    subtitle = "Probá con Telefe, TN, TyC, Película o Serie",
+                    subtitle = "Probá con Telefe, ESPN, TyC, Discovery, Naruto o Película",
                     ctaLabel = "Limpiar búsqueda",
                     onCta = { onNavigate(activeSection) }
                 )
@@ -469,7 +531,9 @@ private fun MagisMainContent(
                             isCompact = isCompact,
                             onPlay = { onChannelClick(heroChannel.url) },
                             onToggleFavorite = { onToggleFavorite(heroChannel.id) },
-                            quickChannels = (argentinaMain + newsChannels).distinctBy { it.id }.take(6),
+                            quickChannels = (argentinaMain + sportsChannels + newsChannels)
+                                .distinctBy { it.id }
+                                .take(8),
                             onQuickPlay = onChannelClick
                         )
                     }
@@ -478,13 +542,29 @@ private fun MagisMainContent(
                 if (argentinaMain.isNotEmpty()) {
                     item {
                         MagisCarouselRow(
-                            title = "🇦🇷 Canales Principales de Argentina",
+                            title = "🇦🇷 TV Argentina (Principales)",
                             badge = "EN VIVO",
                             channels = argentinaMain,
                             favoriteIds = state.favoriteIds,
                             horizontalPad = horizontalPad,
                             isCompact = isCompact,
-                            onSeeAll = { onNavigate(MagisSection.LIVE_TV) },
+                            onSeeAll = { onNavigate(MagisSection.ARGENTINA) },
+                            onChannelClick = onChannelClick,
+                            onToggleFavorite = onToggleFavorite
+                        )
+                    }
+                }
+
+                if (sportsChannels.isNotEmpty()) {
+                    item {
+                        MagisCarouselRow(
+                            title = "⚽ Deportes Premium",
+                            badge = "DEPORTES",
+                            channels = sportsChannels.take(25),
+                            favoriteIds = state.favoriteIds,
+                            horizontalPad = horizontalPad,
+                            isCompact = isCompact,
+                            onSeeAll = { onNavigate(MagisSection.SPORTS) },
                             onChannelClick = onChannelClick,
                             onToggleFavorite = onToggleFavorite
                         )
@@ -500,29 +580,7 @@ private fun MagisMainContent(
                             favoriteIds = state.favoriteIds,
                             horizontalPad = horizontalPad,
                             isCompact = isCompact,
-                            onSeeAll = {
-                                onSelectLiveGroup("Noticias")
-                                onNavigate(MagisSection.LIVE_TV)
-                            },
-                            onChannelClick = onChannelClick,
-                            onToggleFavorite = onToggleFavorite
-                        )
-                    }
-                }
-
-                if (sportsChannels.isNotEmpty()) {
-                    item {
-                        MagisCarouselRow(
-                            title = "⚽ Deportes en Vivo",
-                            badge = "DEPORTES",
-                            channels = sportsChannels,
-                            favoriteIds = state.favoriteIds,
-                            horizontalPad = horizontalPad,
-                            isCompact = isCompact,
-                            onSeeAll = {
-                                onSelectLiveGroup("Deportes")
-                                onNavigate(MagisSection.LIVE_TV)
-                            },
+                            onSeeAll = { onNavigate(MagisSection.NEWS) },
                             onChannelClick = onChannelClick,
                             onToggleFavorite = onToggleFavorite
                         )
@@ -532,9 +590,9 @@ private fun MagisMainContent(
                 if (movieChannels.isNotEmpty()) {
                     item {
                         MagisCarouselRow(
-                            title = "🎬 Películas y Cine en Español",
-                            badge = "CINE",
-                            channels = movieChannels.take(30),
+                            title = "🎬 Películas y Cine",
+                            badge = "PORTADAS + 24H",
+                            channels = movieChannels.take(25),
                             favoriteIds = state.favoriteIds,
                             horizontalPad = horizontalPad,
                             isCompact = isCompact,
@@ -548,9 +606,9 @@ private fun MagisMainContent(
                 if (seriesChannels.isNotEmpty()) {
                     item {
                         MagisCarouselRow(
-                            title = "🍿 Series, Novelas y Comedia",
+                            title = "🍿 Series y Novelas",
                             badge = "SERIES",
-                            channels = seriesChannels.take(30),
+                            channels = seriesChannels.take(25),
                             favoriteIds = state.favoriteIds,
                             horizontalPad = horizontalPad,
                             isCompact = isCompact,
@@ -561,19 +619,48 @@ private fun MagisMainContent(
                     }
                 }
 
+                if (docsChannels.isNotEmpty()) {
+                    item {
+                        MagisCarouselRow(
+                            title = "🌍 Documentales y Ciencia",
+                            badge = "DOCU",
+                            channels = docsChannels.take(25),
+                            favoriteIds = state.favoriteIds,
+                            horizontalPad = horizontalPad,
+                            isCompact = isCompact,
+                            onSeeAll = { onNavigate(MagisSection.DOCS) },
+                            onChannelClick = onChannelClick,
+                            onToggleFavorite = onToggleFavorite
+                        )
+                    }
+                }
+
                 if (kidsChannels.isNotEmpty()) {
                     item {
                         MagisCarouselRow(
-                            title = "🧒 Infantil y Anime",
+                            title = "🧸 Dibujos Animados e Infantil",
                             badge = "KIDS",
                             channels = kidsChannels.take(25),
                             favoriteIds = state.favoriteIds,
                             horizontalPad = horizontalPad,
                             isCompact = isCompact,
-                            onSeeAll = {
-                                onSelectLiveGroup("Infantil")
-                                onNavigate(MagisSection.LIVE_TV)
-                            },
+                            onSeeAll = { onNavigate(MagisSection.KIDS) },
+                            onChannelClick = onChannelClick,
+                            onToggleFavorite = onToggleFavorite
+                        )
+                    }
+                }
+
+                if (animeChannels.isNotEmpty()) {
+                    item {
+                        MagisCarouselRow(
+                            title = "⛩️ Animé en Español",
+                            badge = "ANIMÉ",
+                            channels = animeChannels.take(25),
+                            favoriteIds = state.favoriteIds,
+                            horizontalPad = horizontalPad,
+                            isCompact = isCompact,
+                            onSeeAll = { onNavigate(MagisSection.ANIME) },
                             onChannelClick = onChannelClick,
                             onToggleFavorite = onToggleFavorite
                         )
@@ -582,107 +669,152 @@ private fun MagisMainContent(
             }
         }
 
-        activeSection == MagisSection.LIVE_TV -> {
-            val filtered = remember(liveTvChannels, liveGroupFilter) {
-                if (liveGroupFilter == null) liveTvChannels
-                else liveTvChannels.filter { it.group.equals(liveGroupFilter, ignoreCase = true) }
-            }
-            Column(modifier = Modifier.fillMaxSize()) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    item {
-                        CategoryChip(
-                            label = "Todos",
-                            selected = liveGroupFilter == null,
-                            onClick = { onSelectLiveGroup(null) }
-                        )
-                    }
-                    items(liveGroups, key = { it }) { g ->
-                        CategoryChip(
-                            label = g,
-                            selected = liveGroupFilter == g,
-                            onClick = { onSelectLiveGroup(g) }
-                        )
-                    }
-                }
-                MagisGridSection(
-                    itemsList = filtered,
-                    favoriteIds = state.favoriteIds,
-                    horizontalPad = horizontalPad,
-                    gridMinSize = gridMinSize,
-                    onChannelClick = onChannelClick,
-                    onToggleFavorite = onToggleFavorite
-                )
-            }
+        activeSection == MagisSection.ARGENTINA -> {
+            MagisGridSection(
+                itemsList = argentinaMain,
+                favoriteIds = state.favoriteIds,
+                horizontalPad = horizontalPad,
+                gridMinSize = gridMinSize,
+                onChannelClick = onChannelClick,
+                onToggleFavorite = onToggleFavorite
+            )
+        }
+
+        activeSection == MagisSection.SPORTS -> {
+            MagisGridSection(
+                itemsList = sportsChannels,
+                favoriteIds = state.favoriteIds,
+                horizontalPad = horizontalPad,
+                gridMinSize = gridMinSize,
+                onChannelClick = onChannelClick,
+                onToggleFavorite = onToggleFavorite
+            )
+        }
+
+        activeSection == MagisSection.NEWS -> {
+            MagisGridSection(
+                itemsList = newsChannels,
+                favoriteIds = state.favoriteIds,
+                horizontalPad = horizontalPad,
+                gridMinSize = gridMinSize,
+                onChannelClick = onChannelClick,
+                onToggleFavorite = onToggleFavorite
+            )
         }
 
         activeSection == MagisSection.MOVIES -> {
             val filters = listOf(
-                "Todas", "Estrenos YouTube", "Acción", "Terror",
-                "Comedia", "Drama", "Suspenso", "Clásico", "Sci-Fi"
+                "Todas", "Con Portada VOD", "Canales 24hs", "Acción",
+                "Terror", "Comedia", "Drama", "Suspenso", "Clásico", "Sci-Fi"
             )
             val filtered = remember(movieChannels, movieFilter) {
                 when (movieFilter) {
                     "Todas" -> movieChannels
-                    "Estrenos YouTube" -> movieChannels.filter { it.group.equals("Películas VOD", ignoreCase = true) }
+                    "Con Portada VOD" -> movieChannels.filter { it.group.equals("Películas VOD", ignoreCase = true) }
+                    "Canales 24hs" -> movieChannels.filterNot { it.group.equals("Películas VOD", ignoreCase = true) }
                     "Sci-Fi" -> movieChannels.filter { it.name.contains("sci-fi", ignoreCase = true) }
                     else -> movieChannels.filter { it.name.contains(movieFilter, ignoreCase = true) }
                 }
             }
-            Column(modifier = Modifier.fillMaxSize()) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(filters, key = { it }) { f ->
-                        CategoryChip(
-                            label = f,
-                            selected = movieFilter == f,
-                            onClick = { onSelectMovieFilter(f) }
-                        )
-                    }
-                }
-                MagisGridSection(
-                    itemsList = filtered,
-                    favoriteIds = state.favoriteIds,
-                    horizontalPad = horizontalPad,
-                    gridMinSize = gridMinSize,
-                    onChannelClick = onChannelClick,
-                    onToggleFavorite = onToggleFavorite
-                )
-            }
+            FilteredGridContainer(
+                filters = filters,
+                selectedFilter = movieFilter,
+                onSelectFilter = onSelectMovieFilter,
+                itemsList = filtered,
+                favoriteIds = state.favoriteIds,
+                horizontalPad = horizontalPad,
+                gridMinSize = gridMinSize,
+                onChannelClick = onChannelClick,
+                onToggleFavorite = onToggleFavorite
+            )
         }
 
         activeSection == MagisSection.SERIES -> {
-            val filters = listOf("Todas", "Series VOD", "Series", "Novelas", "Comedia", "Anime")
+            val filters = listOf("Todas", "Series VOD", "Series 24hs", "Novelas", "Comedia")
             val filtered = remember(seriesChannels, seriesFilter) {
-                if (seriesFilter == "Todas") seriesChannels
-                else seriesChannels.filter { it.group.equals(seriesFilter, ignoreCase = true) }
-            }
-            Column(modifier = Modifier.fillMaxSize()) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(filters, key = { it }) { f ->
-                        CategoryChip(
-                            label = f,
-                            selected = seriesFilter == f,
-                            onClick = { onSelectSeriesFilter(f) }
-                        )
-                    }
+                when (seriesFilter) {
+                    "Todas" -> seriesChannels
+                    "Series 24hs" -> seriesChannels.filter { it.group.equals("Series", ignoreCase = true) }
+                    else -> seriesChannels.filter { it.group.equals(seriesFilter, ignoreCase = true) }
                 }
-                MagisGridSection(
-                    itemsList = filtered,
-                    favoriteIds = state.favoriteIds,
-                    horizontalPad = horizontalPad,
-                    gridMinSize = gridMinSize,
-                    onChannelClick = onChannelClick,
-                    onToggleFavorite = onToggleFavorite
-                )
             }
+            FilteredGridContainer(
+                filters = filters,
+                selectedFilter = seriesFilter,
+                onSelectFilter = onSelectSeriesFilter,
+                itemsList = filtered,
+                favoriteIds = state.favoriteIds,
+                horizontalPad = horizontalPad,
+                gridMinSize = gridMinSize,
+                onChannelClick = onChannelClick,
+                onToggleFavorite = onToggleFavorite
+            )
+        }
+
+        activeSection == MagisSection.DOCS -> {
+            val filters = listOf("Todos", "Documentales VOD", "Canales 24hs")
+            val filtered = remember(docsChannels, docsFilter) {
+                when (docsFilter) {
+                    "Todos" -> docsChannels
+                    "Documentales VOD" -> docsChannels.filter { it.group.equals("Documentales VOD", ignoreCase = true) }
+                    else -> docsChannels.filterNot { it.group.equals("Documentales VOD", ignoreCase = true) }
+                }
+            }
+            FilteredGridContainer(
+                filters = filters,
+                selectedFilter = docsFilter,
+                onSelectFilter = onSelectDocsFilter,
+                itemsList = filtered,
+                favoriteIds = state.favoriteIds,
+                horizontalPad = horizontalPad,
+                gridMinSize = gridMinSize,
+                onChannelClick = onChannelClick,
+                onToggleFavorite = onToggleFavorite
+            )
+        }
+
+        activeSection == MagisSection.KIDS -> {
+            val filters = listOf("Todos", "Dibujos VOD", "Canales 24hs")
+            val filtered = remember(kidsChannels, kidsFilter) {
+                when (kidsFilter) {
+                    "Todos" -> kidsChannels
+                    "Dibujos VOD" -> kidsChannels.filter { it.group.equals("Dibujos VOD", ignoreCase = true) }
+                    else -> kidsChannels.filterNot { it.group.equals("Dibujos VOD", ignoreCase = true) }
+                }
+            }
+            FilteredGridContainer(
+                filters = filters,
+                selectedFilter = kidsFilter,
+                onSelectFilter = onSelectKidsFilter,
+                itemsList = filtered,
+                favoriteIds = state.favoriteIds,
+                horizontalPad = horizontalPad,
+                gridMinSize = gridMinSize,
+                onChannelClick = onChannelClick,
+                onToggleFavorite = onToggleFavorite
+            )
+        }
+
+        activeSection == MagisSection.ANIME -> {
+            val filters = listOf("Todos", "Animé VOD", "Canales 24hs")
+            val filtered = remember(animeChannels, animeFilter) {
+                when (animeFilter) {
+                    "Todos" -> animeChannels
+                    "Animé VOD" -> animeChannels.filter { it.group.equals("Animé VOD", ignoreCase = true) }
+                    else -> animeChannels.filterNot { it.group.equals("Animé VOD", ignoreCase = true) }
+                }
+            }
+            FilteredGridContainer(
+                filters = filters,
+                selectedFilter = animeFilter,
+                onSelectFilter = onSelectAnimeFilter,
+                itemsList = filtered,
+                favoriteIds = state.favoriteIds,
+                horizontalPad = horizontalPad,
+                gridMinSize = gridMinSize,
+                onChannelClick = onChannelClick,
+                onToggleFavorite = onToggleFavorite
+            )
         }
 
         activeSection == MagisSection.FAVORITES -> {
@@ -690,7 +822,7 @@ private fun MagisMainContent(
                 EmptyStateBox(
                     icon = "⭐",
                     title = "Todavía no tenés favoritos",
-                    subtitle = "Tocá la estrella ☆ en cualquier canal, película o serie para guardarlo acá",
+                    subtitle = "Tocá la estrella ☆ en cualquier canal, película, serie o animé para guardarlo acá",
                     ctaLabel = "Explorar Inicio",
                     onCta = { onNavigate(MagisSection.HOME) }
                 )
@@ -705,6 +837,42 @@ private fun MagisMainContent(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun FilteredGridContainer(
+    filters: List<String>,
+    selectedFilter: String,
+    onSelectFilter: (String) -> Unit,
+    itemsList: List<Channel>,
+    favoriteIds: Set<String>,
+    horizontalPad: androidx.compose.ui.unit.Dp,
+    gridMinSize: androidx.compose.ui.unit.Dp,
+    onChannelClick: (String) -> Unit,
+    onToggleFavorite: (String) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(filters, key = { it }) { f ->
+                CategoryChip(
+                    label = f,
+                    selected = selectedFilter == f,
+                    onClick = { onSelectFilter(f) }
+                )
+            }
+        }
+        MagisGridSection(
+            itemsList = itemsList,
+            favoriteIds = favoriteIds,
+            horizontalPad = horizontalPad,
+            gridMinSize = gridMinSize,
+            onChannelClick = onChannelClick,
+            onToggleFavorite = onToggleFavorite
+        )
     }
 }
 
@@ -792,7 +960,7 @@ private fun MagisHeroBanner(
                         )
 
                         Text(
-                            text = "Televisión Argentina en vivo, cine, series y deportes en un solo lugar.",
+                            text = "Deportes, películas, series, documentales, dibujos animados y animé separados por categoría.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = VisionColors.TextSecondary,
                             maxLines = 2,
@@ -830,7 +998,7 @@ private fun MagisHeroBanner(
                             modifier = Modifier
                                 .size(120.dp)
                                 .clip(RoundedCornerShape(18.dp))
-                                .background(VisionColors.Background.copy(alpha = 0.5f))
+                                .background(Color(0xFF1D283A))
                                 .padding(14.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -990,6 +1158,7 @@ private fun MagisChannelCard(
     modifier: Modifier = Modifier
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    var imageFailed by remember(channel.logoUrl) { mutableStateOf(false) }
 
     val scale by animateFloatAsState(
         targetValue = if (isFocused) 1.05f else 1f,
@@ -997,9 +1166,20 @@ private fun MagisChannelCard(
         label = "magis_card_scale"
     )
 
-    val isVod = channel.group.orEmpty().contains("VOD", ignoreCase = true)
+    val group = channel.group.orEmpty()
+    val isVod = group.contains("VOD", ignoreCase = true)
     val isYouTube = channel.url.contains("youtube.com", ignoreCase = true) ||
         channel.url.contains("youtu.be", ignoreCase = true)
+
+    val badgeLabel = when {
+        group.equals("Películas VOD", ignoreCase = true) -> "PELÍCULA"
+        group.equals("Series VOD", ignoreCase = true) -> "SERIE"
+        group.equals("Documentales VOD", ignoreCase = true) -> "DOCU"
+        group.equals("Dibujos VOD", ignoreCase = true) -> "DIBUJOS"
+        group.equals("Animé VOD", ignoreCase = true) -> "ANIMÉ"
+        isYouTube -> "YT VIVO"
+        else -> "EN VIVO"
+    }
 
     Card(
         modifier = modifier
@@ -1023,24 +1203,43 @@ private fun MagisChannelCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(104.dp)
+                    .height(if (isVod) 124.dp else 104.dp)
                     .clip(RoundedCornerShape(11.dp))
                     .background(
                         Brush.linearGradient(
-                            colors = listOf(VisionColors.SurfaceElevated, VisionColors.Background)
+                            colors = if (isVod) {
+                                listOf(VisionColors.SurfaceElevated, VisionColors.Background)
+                            } else {
+                                listOf(Color(0xFF1F2B3E), Color(0xFF141D2C))
+                            }
                         )
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                if (!channel.logoUrl.isNullOrBlank()) {
+                if (!channel.logoUrl.isNullOrBlank() && !imageFailed) {
                     AsyncImage(
                         model = channel.logoUrl,
                         contentDescription = channel.name,
                         contentScale = if (isVod) ContentScale.Crop else ContentScale.Fit,
+                        onError = { imageFailed = true },
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(if (isVod) 0.dp else 10.dp)
                     )
+                    if (isVod) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color.Black.copy(alpha = 0.55f)
+                                        )
+                                    )
+                                )
+                        )
+                    }
                 } else {
                     Text(
                         text = channel.name.take(2).uppercase(),
@@ -1056,7 +1255,7 @@ private fun MagisChannelCard(
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
                         .clickable(onClick = onToggleFavorite),
-                    color = Color.Black.copy(alpha = 0.65f),
+                    color = Color.Black.copy(alpha = 0.68f),
                     shape = CircleShape
                 ) {
                     Text(
@@ -1067,7 +1266,7 @@ private fun MagisChannelCard(
                     )
                 }
 
-                // Badge arriba a la izquierda (VOD / EN VIVO)
+                // Badge arriba a la izquierda (PELÍCULA / SERIE / DOCU / ANIMÉ / EN VIVO)
                 Surface(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -1076,7 +1275,7 @@ private fun MagisChannelCard(
                     shape = RoundedCornerShape(5.dp)
                 ) {
                     Text(
-                        text = if (isVod) "VOD" else if (isYouTube) "YT VIVO" else "EN VIVO",
+                        text = badgeLabel,
                         color = if (isVod) Color.Black else Color.White,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Black,
@@ -1088,7 +1287,7 @@ private fun MagisChannelCard(
             Spacer(Modifier.height(9.dp))
 
             Text(
-                text = channel.group?.takeIf { it.isNotBlank() } ?: "General",
+                text = group.takeIf { it.isNotBlank() } ?: "General",
                 color = VisionColors.PrimaryGlow,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
@@ -1138,7 +1337,7 @@ private fun SidebarNavItem(
         }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -1208,7 +1407,7 @@ private fun MagisSearchBar(
         singleLine = true,
         placeholder = {
             Text(
-                text = "🔍 Buscar canal, película o serie...",
+                text = "🔍 Buscar canal, película, serie o animé...",
                 color = VisionColors.TextTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

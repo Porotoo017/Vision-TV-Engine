@@ -10,7 +10,6 @@ object M3UParser {
     private val groupRegex = Regex("group-title=\"([^\"]*)\"")
     private val idRegex = Regex("tvg-id=\"([^\"]*)\"")
     private val nameRegex = Regex("tvg-name=\"([^\"]*)\"")
-
     private val ytEntryRegex = Regex("""<entry>([\s\S]*?)</entry>""")
     private val ytVideoIdRegex = Regex("<yt:videoId>([^<]+)</yt:videoId>")
     private val ytTitleRegex = Regex("""<title>([\s\S]*?)</title>""")
@@ -42,22 +41,19 @@ object M3UParser {
             } else if (line.isNotEmpty() && !line.startsWith("#")) {
                 val urlPart = line.substringBefore("|")
                 if (!urlPart.startsWith("http://") && !urlPart.startsWith("https://")) return@forEach
-
                 val stableId = tvgId?.takeIf { it.isNotBlank() } ?: sha256(urlPart)
                 if (!seenIds.add(stableId)) return@forEach
-
                 val rawName = tvgName?.takeIf { it.isNotBlank() }
                     ?: name.takeIf { it.isNotBlank() }
                     ?: urlPart
                 val cleanName = rawName.replace("Ⓨ", "").replace("Ⓖ", "").trim()
-
                 channels.add(
                     Channel(
                         id = stableId,
                         name = cleanName,
                         url = urlPart,
                         logoUrl = logo?.takeIf { it.isNotBlank() },
-                        group = normalizeGroup(group)
+                        group = normalizeGroup(group, cleanName)
                     )
                 )
             }
@@ -65,7 +61,7 @@ object M3UParser {
         return channels
     }
 
-    fun parseYouTubeRss(xml: String): List<Channel> {
+    fun parseYouTubeRss(xml: String, groupOverride: String? = null): List<Channel> {
         val items = mutableListOf<Channel>()
         val seen = HashSet<String>()
         for (match in ytEntryRegex.findAll(xml)) {
@@ -77,7 +73,7 @@ object M3UParser {
             if (!seen.add(videoId)) continue
 
             val lower = title.lowercase()
-            val group = if (
+            val group = groupOverride ?: if (
                 lower.contains("episodio") ||
                 lower.contains("capítulo") ||
                 lower.contains("capitulo") ||
@@ -102,19 +98,36 @@ object M3UParser {
         return items
     }
 
-    fun normalizeGroup(rawGroup: String?): String {
+    fun normalizeGroup(rawGroup: String?, channelName: String = ""): String {
         val g = rawGroup?.trim().orEmpty()
-        if (g.isBlank() || g.equals("Undefined", ignoreCase = true)) return "General"
         val lower = g.lowercase()
+        val nameLower = channelName.lowercase()
+
+        if (lower.contains("anime") ||
+            nameLower.contains("naruto") ||
+            nameLower.contains("boruto") ||
+            nameLower.contains("one piece") ||
+            nameLower.contains("death note") ||
+            nameLower.contains("inuyasha") ||
+            nameLower.contains("captain tsubasa") ||
+            nameLower.contains("hunter x hunter") ||
+            nameLower.contains("jojo") ||
+            nameLower.contains("yu-gi-oh")
+        ) {
+            return "Animé"
+        }
+
+        if (g.isBlank() || g.equals("Undefined", ignoreCase = true)) return "General"
+
         return when {
+            lower.contains("deporte") || lower.contains("sport") || lower.contains("fútbol") || lower.contains("futbol") -> "Deportes"
+            lower.contains("noticia") || lower.contains("news") -> "Noticias"
+            lower.contains("documental") || lower.contains("curiosidad") || lower.contains("investigación") || lower.contains("investigacion") || lower.contains("paranormal") || lower.contains("crimen") || lower.contains("cultura") -> "Documentales"
+            lower.contains("kid") || lower.contains("infantil") || lower.contains("teen") || lower.contains("dibujo") || lower.contains("cartoon") -> "Dibujos Animados"
             lower.contains("película") || lower.contains("pelicula") || lower.contains("cine") || lower.contains("movie") -> "Películas"
-            lower.contains("serie") || lower.contains("policiaca") || lower.contains("ciencia ficción") || lower.contains("crimen") || lower.contains("investigación") || lower.contains("paranormal") || lower.contains("retro") || lower.contains("south park") -> "Series"
             lower.contains("novela") -> "Novelas"
             lower.contains("comedia") || lower.contains("comedy") -> "Comedia"
-            lower.contains("deporte") || lower.contains("sport") -> "Deportes"
-            lower.contains("noticia") || lower.contains("news") -> "Noticias"
-            lower.contains("kid") || lower.contains("infantil") || lower.contains("teen") -> "Infantil"
-            lower.contains("anime") -> "Anime"
+            lower.contains("serie") || lower.contains("policiaca") || lower.contains("ciencia ficción") || lower.contains("retro") || lower.contains("south park") || lower.contains("reality") || lower.contains("competencia") -> "Series"
             lower.contains("música") || lower.contains("musica") || lower.contains("music") || lower.contains("mtv") -> "Música"
             lower.contains("argentina") -> "Argentina"
             else -> g

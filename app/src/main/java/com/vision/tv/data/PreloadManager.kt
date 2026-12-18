@@ -15,7 +15,7 @@ class PreloadManager @Inject constructor(
 ) {
     companion object {
         private const val PREFS_NAME = "vision_tv_prefs"
-        private const val KEY_PRELOADED = "preloaded_defaults_v2_magis"
+        private const val KEY_PRELOADED = "preloaded_defaults_v3_all_categories"
 
         val DEFAULT_PLAYLISTS = listOf(
             "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plutotv_ar.m3u" to "Pluto TV Argentina",
@@ -38,21 +38,20 @@ class PreloadManager @Inject constructor(
 
     suspend fun preloadAll(clearOld: Boolean = true): Int = withContext(Dispatchers.IO) {
         var total = 0
-
         if (clearOld) {
             runCatching { repository.clearChannels() }
         }
 
-        // 1. Inyección inmediata de canales principales verificados de Argentina + Cine 24hs
-        val arMain = CuratedCatalog.argentinaMainChannels()
+        // 1. Catálogo curado verificado: Argentina, Noticias, Deportes, Documentales, Películas, Series, Dibujos y Animé
+        val curated = CuratedCatalog.argentinaMainChannels()
         runCatching {
-            repository.insertCuratedChannels(arMain)
-            total += arMain.size
+            repository.insertCuratedChannels(curated)
+            total += curated.size
         }.onFailure { err ->
-            Timber.w(err, "Error al insertar canales principales de Argentina")
+            Timber.w(err, "Error al insertar catálogo curado")
         }
 
-        // 2. Pluto TV AR / Latam / ES (Películas, Series, Deportes, Comedia, Anime, Kids)
+        // 2. Pluto TV AR / Latam / ES (Deportes, Documentales, Películas, Series, Kids, Animé)
         DEFAULT_PLAYLISTS.forEach { (url, name) ->
             val result = repository.addPlaylist(url, name, filterProvincial = true)
             result.onSuccess { count ->
@@ -62,13 +61,17 @@ class PreloadManager @Inject constructor(
             }
         }
 
-        // 3. Películas y Series completas en Español vía YouTube RSS oficial (siempre al día)
-        CuratedCatalog.YOUTUBE_VOD_FEEDS.forEach { (feedUrl, name) ->
-            val result = repository.addYouTubeRssFeed(feedUrl, name)
+        // 3. Catálogo VOD con portadas HD vía YouTube RSS oficial (Películas, Series, Documentales, Dibujos, Animé)
+        CuratedCatalog.YOUTUBE_VOD_FEEDS.forEach { feed ->
+            val result = repository.addYouTubeRssFeed(
+                feedUrl = feed.url,
+                sourceName = feed.name,
+                groupOverride = feed.groupOverride
+            )
             result.onSuccess { count ->
                 total += count
             }.onFailure { err ->
-                Timber.w(err, "No se pudo cargar YouTube VOD %s", name)
+                Timber.w(err, "No se pudo cargar YouTube VOD %s", feed.name)
             }
         }
 

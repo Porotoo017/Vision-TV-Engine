@@ -64,10 +64,14 @@ class ChannelRepository @Inject constructor(
         }
     }
 
-    suspend fun addYouTubeRssFeed(feedUrl: String, sourceName: String): Result<Int> = runCatching {
+    suspend fun addYouTubeRssFeed(
+        feedUrl: String,
+        sourceName: String,
+        groupOverride: String? = null
+    ): Result<Int> = runCatching {
         withContext(Dispatchers.IO) {
             val xml = apiService.getPlaylist(feedUrl).use { it.string() }
-            val items = M3UParser.parseYouTubeRss(xml)
+            val items = M3UParser.parseYouTubeRss(xml, groupOverride)
             if (items.isNotEmpty()) {
                 channelDao.insertAll(items)
                 playlistDao.insert(
