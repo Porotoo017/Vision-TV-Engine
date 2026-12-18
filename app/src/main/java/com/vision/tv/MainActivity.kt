@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.vision.tv.data.model.Channel
 import com.vision.tv.player.PlayerScreen
 import com.vision.tv.player.PlayerViewModel
 import com.vision.tv.ui.HomeScreen
@@ -33,7 +34,7 @@ import dagger.hilt.android.AndroidEntryPoint
 sealed interface AppScreen {
     data object Home : AppScreen
     data object Settings : AppScreen
-    data class Player(val url: String) : AppScreen
+    data class Player(val playlist: List<Channel>, val index: Int) : AppScreen
 }
 
 @AndroidEntryPoint
@@ -44,7 +45,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         val crashPrefs = getSharedPreferences("vision_crash", Context.MODE_PRIVATE)
         val previousCrash = crashPrefs.getString("last_crash", null)
 
@@ -55,7 +55,6 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     var crashBanner by remember { mutableStateOf(previousCrash) }
-
                     if (crashBanner != null) {
                         Column(
                             modifier = Modifier
@@ -82,12 +81,16 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         var currentScreen by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
-
                         when (val screen = currentScreen) {
                             AppScreen.Home -> {
                                 HomeScreen(
-                                    onChannelClick = { streamUrl ->
-                                        currentScreen = AppScreen.Player(streamUrl)
+                                    onChannelClick = { list, idx ->
+                                        if (list.isNotEmpty()) {
+                                            currentScreen = AppScreen.Player(
+                                                playlist = list,
+                                                index = idx.coerceIn(0, list.lastIndex)
+                                            )
+                                        }
                                     },
                                     onOpenSettings = {
                                         currentScreen = AppScreen.Settings
@@ -105,7 +108,14 @@ class MainActivity : ComponentActivity() {
 
                             is AppScreen.Player -> {
                                 PlayerScreen(
-                                    url = screen.url,
+                                    playlist = screen.playlist,
+                                    currentIndex = screen.index,
+                                    onSelectIndex = { newIdx ->
+                                        if (screen.playlist.isNotEmpty()) {
+                                            val wrapped = ((newIdx % screen.playlist.size) + screen.playlist.size) % screen.playlist.size
+                                            currentScreen = screen.copy(index = wrapped)
+                                        }
+                                    },
                                     onBack = { currentScreen = AppScreen.Home },
                                     viewModel = playerViewModel
                                 )

@@ -19,7 +19,14 @@ data class HomeUiState(
     val isPreloading: Boolean = false,
     val error: String? = null,
     val channels: List<Channel> = emptyList(),
-    val favoriteIds: Set<String> = emptySet()
+    val favoriteIds: Set<String> = emptySet(),
+    val activeSectionName: String = "HOME",
+    val searchQuery: String = "",
+    val movieFilter: String = "Todas",
+    val seriesFilter: String = "Todas",
+    val docsFilter: String = "Todos",
+    val kidsFilter: String = "Todos",
+    val animeFilter: String = "Todos"
 )
 
 @HiltViewModel
@@ -64,6 +71,34 @@ class HomeViewModel @Inject constructor(
                     _state.update { it.copy(favoriteIds = ids.toSet()) }
                 }
         }
+    }
+
+    fun selectSection(sectionName: String) {
+        _state.update { it.copy(activeSectionName = sectionName, searchQuery = "") }
+    }
+
+    fun updateSearchQuery(query: String) {
+        _state.update { it.copy(searchQuery = query) }
+    }
+
+    fun selectMovieFilter(filter: String) {
+        _state.update { it.copy(movieFilter = filter) }
+    }
+
+    fun selectSeriesFilter(filter: String) {
+        _state.update { it.copy(seriesFilter = filter) }
+    }
+
+    fun selectDocsFilter(filter: String) {
+        _state.update { it.copy(docsFilter = filter) }
+    }
+
+    fun selectKidsFilter(filter: String) {
+        _state.update { it.copy(kidsFilter = filter) }
+    }
+
+    fun selectAnimeFilter(filter: String) {
+        _state.update { it.copy(animeFilter = filter) }
     }
 
     fun refreshCatalog(clearOld: Boolean = false) {

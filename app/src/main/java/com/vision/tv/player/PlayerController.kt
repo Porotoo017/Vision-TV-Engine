@@ -7,6 +7,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -43,23 +44,36 @@ class PlayerController @Inject constructor(
     private var retryJob: Job? = null
     private var currentUrl: String? = null
     private var retryCount = 0
-    private val maxRetries = 3
+    private val maxRetries = 2
 
     private val _state = MutableStateFlow<PlayerState>(PlayerState.Idle)
     val state: StateFlow<PlayerState> = _state.asStateFlow()
 
+    @OptIn(UnstableApi::class)
     private fun buildPlayer(): ExoPlayer {
         val dataSourceFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(
-                "Mozilla/5.0 (Android 14; Mobile) AppleWebKit/537.36 " +
+                "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 " +
                     "(KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
             )
             .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(10_000)
-            .setReadTimeoutMs(10_000)
+            .setConnectTimeoutMs(5_000)
+            .setReadTimeoutMs(8_000)
+
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                12_000, // minBufferMs
+                25_000, // maxBufferMs
+                500,    // bufferForPlaybackMs -> arranque rápido en ~0.5s
+                1_200   // bufferForPlaybackAfterRebufferMs
+            )
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .setBackBuffer(2_000, false)
+            .build()
 
         return ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setLoadControl(loadControl)
             .build()
             .also { player ->
                 player.addListener(object : Player.Listener {
@@ -69,6 +83,10 @@ class PlayerController @Inject constructor(
                     }
 
                     override fun onPlaybackStateChanged(playbackState: Int) {
+                        if (currentUrl == null && playbackState == Player.STATE_IDLE) {
+                            _state.value = PlayerState.Idle
+                            return
+                        }
                         _state.value = when (playbackState) {
                             Player.STATE_IDLE -> PlayerState.Idle
                             Player.STATE_BUFFERING -> PlayerState.Buffering
@@ -95,12 +113,14 @@ class PlayerController @Inject constructor(
             _state.value = PlayerState.Error("URL inválida")
             return
         }
-        currentUrl = url
-        retryCount = 0
         retryJob?.cancel()
+        retryCount = 0
+        currentUrl = url
         _state.value = PlayerState.Buffering
 
         val player = getPlayer()
+        player.stop()
+        player.clearMediaItems()
         player.setMediaItem(MediaItem.fromUri(url))
         player.prepare()
         player.playWhenReady = true
@@ -109,12 +129,18 @@ class PlayerController @Inject constructor(
     fun stop() {
         retryJob?.cancel()
         retryCount = 0
-        exoPlayer?.stop()
+        currentUrl = null
+        exoPlayer?.apply {
+            playWhenReady = false
+            stop()
+            clearMediaItems()
+        }
         _state.value = PlayerState.Idle
     }
 
     fun release() {
         retryJob?.cancel()
+        currentUrl = null
         scope.coroutineContext[Job]?.cancel()
         exoPlayer?.release()
         exoPlayer = null
@@ -128,11 +154,9 @@ class PlayerController @Inject constructor(
             _state.value = PlayerState.Error(error.errorCodeName)
             return
         }
-
         retryCount++
-        val backoffMs = min(30_000L, 1_000L * 2.0.pow(retryCount - 1).toLong())
+        val backoffMs = min(4_000L, 600L * 2.0.pow(retryCount - 1).toLong())
         _state.value = PlayerState.Retrying(retryCount, maxRetries)
-
         retryJob?.cancel()
         retryJob = scope.launch {
             delay(backoffMs)

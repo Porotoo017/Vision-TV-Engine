@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent as NativeKeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -15,6 +17,9 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,23 +31,29 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.vision.tv.ui.theme.VisionColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -78,15 +89,14 @@ object YouTubeHelper {
             return@withContext YouTubeTarget.EmbedVideo(directId)
         }
 
-        // Canal /live o /user/.../live -> resolver al videoId en emisión
         runCatching {
             val mobileUrl = rawUrl
                 .replace("https://www.youtube.com/", "https://m.youtube.com/")
                 .replace("http://www.youtube.com/", "https://m.youtube.com/")
 
             val conn = (URL(mobileUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 6000
-                readTimeout = 6000
+                connectTimeout = 5000
+                readTimeout = 5000
                 instanceFollowRedirects = true
                 setRequestProperty(
                     "User-Agent",
@@ -191,22 +201,35 @@ private class YouTubeJsBridge(
     }
 }
 
-@SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+@SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface", "ClickableViewAccessibility")
 @Composable
 fun YouTubePlayerView(
     url: String,
+    channelTitle: String = "",
+    canZap: Boolean = false,
+    onPrevChannel: () -> Unit = {},
+    onNextChannel: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     var resolvedTarget by remember(url) { mutableStateOf<YouTubeTarget?>(null) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var showControls by remember(url) { mutableStateOf(true) }
+    var interactionTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(url, showControls, interactionTick) {
+        if (showControls) {
+            delay(3200)
+            showControls = false
+        }
+    }
 
     LaunchedEffect(url) {
         resolvedTarget = null
         resolvedTarget = YouTubeHelper.resolveTarget(url)
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(url) {
         onDispose {
             webViewRef?.apply {
                 stopLoading()
@@ -222,6 +245,38 @@ fun YouTubePlayerView(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .onPreviewKeyEvent { keyEvent ->
+                if (keyEvent.nativeKeyEvent.action == NativeKeyEvent.ACTION_DOWN) {
+                    when (keyEvent.nativeKeyEvent.keyCode) {
+                        NativeKeyEvent.KEYCODE_BACK,
+                        NativeKeyEvent.KEYCODE_ESCAPE -> {
+                            onBack()
+                            true
+                        }
+                        NativeKeyEvent.KEYCODE_DPAD_UP,
+                        NativeKeyEvent.KEYCODE_CHANNEL_UP -> {
+                            if (canZap) {
+                                onPrevChannel()
+                                true
+                            } else false
+                        }
+                        NativeKeyEvent.KEYCODE_DPAD_DOWN,
+                        NativeKeyEvent.KEYCODE_CHANNEL_DOWN -> {
+                            if (canZap) {
+                                onNextChannel()
+                                true
+                            } else false
+                        }
+                        else -> {
+                            showControls = true
+                            interactionTick++
+                            false
+                        }
+                    }
+                } else {
+                    false
+                }
+            }
     ) {
         val target = resolvedTarget
         if (target == null) {
@@ -230,6 +285,7 @@ fun YouTubePlayerView(
                 modifier = Modifier.align(Alignment.Center)
             )
         } else {
+            key(url) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
@@ -281,6 +337,14 @@ fun YouTubePlayerView(
                         keepScreenOn = true
                         cookieManager.setAcceptThirdPartyCookies(this, true)
 
+                        setOnTouchListener { _, event ->
+                            if (event.action == MotionEvent.ACTION_DOWN) {
+                                showControls = true
+                                interactionTick++
+                            }
+                            false
+                        }
+
                         addJavascriptInterface(
                             YouTubeJsBridge(onFallbackNeeded = switchToWatchPage),
                             "AndroidBridge"
@@ -292,7 +356,6 @@ fun YouTubePlayerView(
                                 request: WebResourceRequest?
                             ): Boolean {
                                 val next = request?.url?.toString().orEmpty()
-                                // Mantener navegación de YouTube dentro del reproductor
                                 return !(next.contains("youtube.com") || next.contains("youtu.be") || next.contains("googlevideo.com"))
                             }
 
@@ -301,15 +364,6 @@ fun YouTubePlayerView(
                                 view?.evaluateJavascript(
                                     """
                                     (function(){
-                                      var v = document.querySelector('video');
-                                      if (v) {
-                                        v.muted = false;
-                                        v.play().catch(function(){});
-                                      }
-                                      var btn = document.querySelector('.ytp-large-play-button, button[aria-label*="Reproducir"], button[aria-label*="Play"]');
-                                      if (btn && (!v || v.paused)) {
-                                        try { btn.click(); } catch(e) {}
-                                      }
                                       function prepMobilePlayer() {
                                         var v = document.querySelector('video');
                                         if (v) {
@@ -386,41 +440,99 @@ fun YouTubePlayerView(
                 },
                 update = { _ -> }
             )
+            }
         }
 
-        Row(
+        // Barra superior auto-ocultable (desaparece sola a los 3.2s para ver limpio)
+        AnimatedVisibility(
+            visible = showControls,
+            enter = fadeIn(),
+            exit = fadeOut(),
             modifier = Modifier
+                .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .align(Alignment.TopStart)
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
         ) {
-            Button(
-                onClick = onBack,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.Black.copy(alpha = 0.6f),
-                    contentColor = Color.White
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.56f))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("← Volver", fontWeight = FontWeight.SemiBold)
-            }
-
-            Button(
-                onClick = {
-                    runCatching {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                        context.startActivity(intent)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Button(
+                        onClick = onBack,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Black.copy(alpha = 0.78f),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("← Volver", fontWeight = FontWeight.SemiBold)
                     }
-                },
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = VisionColors.Primary.copy(alpha = 0.72f),
-                    contentColor = Color.White
-                )
-            ) {
-                Text("▶ Abrir en YouTube", fontWeight = FontWeight.SemiBold)
+                    if (channelTitle.isNotBlank()) {
+                        Text(
+                            text = channelTitle,
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (canZap) {
+                        Button(
+                            onClick = {
+                                interactionTick++
+                                onPrevChannel()
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = VisionColors.SurfaceCard.copy(alpha = 0.9f),
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Text("◀")
+                        }
+                        Button(
+                            onClick = {
+                                interactionTick++
+                                onNextChannel()
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = VisionColors.SurfaceCard.copy(alpha = 0.9f),
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Text("▶")
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            runCatching {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                context.startActivity(intent)
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = VisionColors.Primary.copy(alpha = 0.82f),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("YouTube", fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
     }

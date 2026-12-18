@@ -5,7 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,8 +26,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -87,20 +88,16 @@ private val MOBILE_BOTTOM_SECTIONS = listOf(
 
 @Composable
 fun HomeScreen(
-    onChannelClick: (String) -> Unit,
+    onChannelClick: (List<Channel>, Int) -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: HomeViewModel
 ) {
     val state by viewModel.state.collectAsState()
-    var activeSection by remember { mutableStateOf(MagisSection.HOME) }
-    var searchQuery by remember { mutableStateOf("") }
-    var movieFilter by remember { mutableStateOf("Todas") }
-    var seriesFilter by remember { mutableStateOf("Todas") }
-    var docsFilter by remember { mutableStateOf("Todos") }
-    var kidsFilter by remember { mutableStateOf("Todos") }
-    var animeFilter by remember { mutableStateOf("Todos") }
+    val activeSection = remember(state.activeSectionName) {
+        MagisSection.entries.firstOrNull { it.name == state.activeSectionName } ?: MagisSection.HOME
+    }
+    val searchQuery = state.searchQuery
 
-    // Categorías estrictamente separadas estilo Magis TV
     val argentinaMain = remember(state.channels) {
         state.channels.filter {
             val g = it.group.orEmpty()
@@ -182,7 +179,6 @@ fun HomeScreen(
         val gridMinSize = if (isCompact) 156.dp else 205.dp
 
         if (isCompact) {
-            // ============ MODO CELULAR (TOP HEADER + TIRA SEPARADA DE CATEGORÍAS + BOTTOM BAR) ============
             Column(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier
@@ -215,13 +211,12 @@ fun HomeScreen(
 
                     MagisSearchBar(
                         value = searchQuery,
-                        onValueChange = { searchQuery = it },
+                        onValueChange = viewModel::updateSearchQuery,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = horizontalPad)
                     )
 
-                    // Tira horizontal de estilos separados (1 toque por género)
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = horizontalPad),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -231,10 +226,7 @@ fun HomeScreen(
                             CategoryChip(
                                 label = "${sec.icon} ${sec.label}",
                                 selected = selected,
-                                onClick = {
-                                    searchQuery = ""
-                                    activeSection = sec
-                                }
+                                onClick = { viewModel.selectSection(sec.name) }
                             )
                         }
                     }
@@ -255,30 +247,21 @@ fun HomeScreen(
                         docsChannels = docsChannels,
                         kidsChannels = kidsChannels,
                         animeChannels = animeChannels,
-                        movieFilter = movieFilter,
-                        onSelectMovieFilter = { movieFilter = it },
-                        seriesFilter = seriesFilter,
-                        onSelectSeriesFilter = { seriesFilter = it },
-                        docsFilter = docsFilter,
-                        onSelectDocsFilter = { docsFilter = it },
-                        kidsFilter = kidsFilter,
-                        onSelectKidsFilter = { kidsFilter = it },
-                        animeFilter = animeFilter,
-                        onSelectAnimeFilter = { animeFilter = it },
+                        onSelectMovieFilter = viewModel::selectMovieFilter,
+                        onSelectSeriesFilter = viewModel::selectSeriesFilter,
+                        onSelectDocsFilter = viewModel::selectDocsFilter,
+                        onSelectKidsFilter = viewModel::selectKidsFilter,
+                        onSelectAnimeFilter = viewModel::selectAnimeFilter,
                         favoriteChannels = favoriteChannels,
                         horizontalPad = horizontalPad,
                         gridMinSize = gridMinSize,
                         isCompact = true,
-                        onNavigate = { sec ->
-                            searchQuery = ""
-                            activeSection = sec
-                        },
+                        onNavigate = { sec -> viewModel.selectSection(sec.name) },
                         onChannelClick = onChannelClick,
                         onToggleFavorite = viewModel::toggleFavorite
                     )
                 }
 
-                // Bottom Bar rápido (5 accesos directos ergonómicos)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -289,13 +272,10 @@ fun HomeScreen(
                     MOBILE_BOTTOM_SECTIONS.forEach { sec ->
                         val selected = activeSection == sec && searchQuery.isBlank()
                         Surface(
+                            onClick = { viewModel.selectSection(sec.name) },
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 2.dp)
-                                .clickable {
-                                    searchQuery = ""
-                                    activeSection = sec
-                                },
+                                .padding(horizontal = 2.dp),
                             color = if (selected) VisionColors.Primary.copy(alpha = 0.2f) else Color.Transparent,
                             shape = RoundedCornerShape(12.dp)
                         ) {
@@ -318,7 +298,6 @@ fun HomeScreen(
                 }
             }
         } else {
-            // ============ MODO ANDROID TV / TABLET (SIDEBAR LATERAL CON TODOS LOS GÉNEROS SEPARADOS) ============
             Row(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier
@@ -345,10 +324,7 @@ fun HomeScreen(
                                 icon = sec.icon,
                                 label = sec.label,
                                 selected = selected,
-                                onClick = {
-                                    searchQuery = ""
-                                    activeSection = sec
-                                }
+                                onClick = { viewModel.selectSection(sec.name) }
                             )
                         }
                     }
@@ -400,7 +376,7 @@ fun HomeScreen(
 
                         MagisSearchBar(
                             value = searchQuery,
-                            onValueChange = { searchQuery = it },
+                            onValueChange = viewModel::updateSearchQuery,
                             modifier = Modifier.widthIn(min = 260.dp, max = 380.dp)
                         )
                     }
@@ -420,24 +396,16 @@ fun HomeScreen(
                             docsChannels = docsChannels,
                             kidsChannels = kidsChannels,
                             animeChannels = animeChannels,
-                            movieFilter = movieFilter,
-                            onSelectMovieFilter = { movieFilter = it },
-                            seriesFilter = seriesFilter,
-                            onSelectSeriesFilter = { seriesFilter = it },
-                            docsFilter = docsFilter,
-                            onSelectDocsFilter = { docsFilter = it },
-                            kidsFilter = kidsFilter,
-                            onSelectKidsFilter = { kidsFilter = it },
-                            animeFilter = animeFilter,
-                            onSelectAnimeFilter = { animeFilter = it },
+                            onSelectMovieFilter = viewModel::selectMovieFilter,
+                            onSelectSeriesFilter = viewModel::selectSeriesFilter,
+                            onSelectDocsFilter = viewModel::selectDocsFilter,
+                            onSelectKidsFilter = viewModel::selectKidsFilter,
+                            onSelectAnimeFilter = viewModel::selectAnimeFilter,
                             favoriteChannels = favoriteChannels,
                             horizontalPad = horizontalPad,
                             gridMinSize = gridMinSize,
                             isCompact = false,
-                            onNavigate = { sec ->
-                                searchQuery = ""
-                                activeSection = sec
-                            },
+                            onNavigate = { sec -> viewModel.selectSection(sec.name) },
                             onChannelClick = onChannelClick,
                             onToggleFavorite = viewModel::toggleFavorite
                         )
@@ -463,22 +431,17 @@ private fun MagisMainContent(
     docsChannels: List<Channel>,
     kidsChannels: List<Channel>,
     animeChannels: List<Channel>,
-    movieFilter: String,
     onSelectMovieFilter: (String) -> Unit,
-    seriesFilter: String,
     onSelectSeriesFilter: (String) -> Unit,
-    docsFilter: String,
     onSelectDocsFilter: (String) -> Unit,
-    kidsFilter: String,
     onSelectKidsFilter: (String) -> Unit,
-    animeFilter: String,
     onSelectAnimeFilter: (String) -> Unit,
     favoriteChannels: List<Channel>,
     horizontalPad: androidx.compose.ui.unit.Dp,
     gridMinSize: androidx.compose.ui.unit.Dp,
     isCompact: Boolean,
     onNavigate: (MagisSection) -> Unit,
-    onChannelClick: (String) -> Unit,
+    onChannelClick: (List<Channel>, Int) -> Unit,
     onToggleFavorite: (String) -> Unit
 ) {
     when {
@@ -510,13 +473,16 @@ private fun MagisMainContent(
                     favoriteIds = state.favoriteIds,
                     horizontalPad = horizontalPad,
                     gridMinSize = gridMinSize,
-                    onChannelClick = onChannelClick,
+                    onChannelClick = { idx -> onChannelClick(searchResults, idx) },
                     onToggleFavorite = onToggleFavorite
                 )
             }
         }
 
         activeSection == MagisSection.HOME -> {
+            val quickChannels = remember(argentinaMain, sportsChannels, newsChannels) {
+                (argentinaMain + sportsChannels + newsChannels).distinctBy { it.id }.take(8)
+            }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 28.dp),
@@ -529,12 +495,14 @@ private fun MagisMainContent(
                             isFavorite = heroChannel.id in state.favoriteIds,
                             horizontalPad = horizontalPad,
                             isCompact = isCompact,
-                            onPlay = { onChannelClick(heroChannel.url) },
+                            onPlay = {
+                                val list = if (argentinaMain.isNotEmpty()) argentinaMain else listOf(heroChannel)
+                                val idx = list.indexOfFirst { it.id == heroChannel.id }.coerceAtLeast(0)
+                                onChannelClick(list, idx)
+                            },
                             onToggleFavorite = { onToggleFavorite(heroChannel.id) },
-                            quickChannels = (argentinaMain + sportsChannels + newsChannels)
-                                .distinctBy { it.id }
-                                .take(8),
-                            onQuickPlay = onChannelClick
+                            quickChannels = quickChannels,
+                            onQuickPlay = { idx -> onChannelClick(quickChannels, idx) }
                         )
                     }
                 }
@@ -549,7 +517,7 @@ private fun MagisMainContent(
                             horizontalPad = horizontalPad,
                             isCompact = isCompact,
                             onSeeAll = { onNavigate(MagisSection.ARGENTINA) },
-                            onChannelClick = onChannelClick,
+                            onChannelClick = { idx -> onChannelClick(argentinaMain, idx) },
                             onToggleFavorite = onToggleFavorite
                         )
                     }
@@ -565,7 +533,7 @@ private fun MagisMainContent(
                             horizontalPad = horizontalPad,
                             isCompact = isCompact,
                             onSeeAll = { onNavigate(MagisSection.SPORTS) },
-                            onChannelClick = onChannelClick,
+                            onChannelClick = { idx -> onChannelClick(sportsChannels, idx) },
                             onToggleFavorite = onToggleFavorite
                         )
                     }
@@ -581,7 +549,7 @@ private fun MagisMainContent(
                             horizontalPad = horizontalPad,
                             isCompact = isCompact,
                             onSeeAll = { onNavigate(MagisSection.NEWS) },
-                            onChannelClick = onChannelClick,
+                            onChannelClick = { idx -> onChannelClick(newsChannels, idx) },
                             onToggleFavorite = onToggleFavorite
                         )
                     }
@@ -597,7 +565,7 @@ private fun MagisMainContent(
                             horizontalPad = horizontalPad,
                             isCompact = isCompact,
                             onSeeAll = { onNavigate(MagisSection.MOVIES) },
-                            onChannelClick = onChannelClick,
+                            onChannelClick = { idx -> onChannelClick(movieChannels, idx) },
                             onToggleFavorite = onToggleFavorite
                         )
                     }
@@ -613,7 +581,7 @@ private fun MagisMainContent(
                             horizontalPad = horizontalPad,
                             isCompact = isCompact,
                             onSeeAll = { onNavigate(MagisSection.SERIES) },
-                            onChannelClick = onChannelClick,
+                            onChannelClick = { idx -> onChannelClick(seriesChannels, idx) },
                             onToggleFavorite = onToggleFavorite
                         )
                     }
@@ -629,7 +597,7 @@ private fun MagisMainContent(
                             horizontalPad = horizontalPad,
                             isCompact = isCompact,
                             onSeeAll = { onNavigate(MagisSection.DOCS) },
-                            onChannelClick = onChannelClick,
+                            onChannelClick = { idx -> onChannelClick(docsChannels, idx) },
                             onToggleFavorite = onToggleFavorite
                         )
                     }
@@ -645,7 +613,7 @@ private fun MagisMainContent(
                             horizontalPad = horizontalPad,
                             isCompact = isCompact,
                             onSeeAll = { onNavigate(MagisSection.KIDS) },
-                            onChannelClick = onChannelClick,
+                            onChannelClick = { idx -> onChannelClick(kidsChannels, idx) },
                             onToggleFavorite = onToggleFavorite
                         )
                     }
@@ -661,7 +629,7 @@ private fun MagisMainContent(
                             horizontalPad = horizontalPad,
                             isCompact = isCompact,
                             onSeeAll = { onNavigate(MagisSection.ANIME) },
-                            onChannelClick = onChannelClick,
+                            onChannelClick = { idx -> onChannelClick(animeChannels, idx) },
                             onToggleFavorite = onToggleFavorite
                         )
                     }
@@ -675,7 +643,7 @@ private fun MagisMainContent(
                 favoriteIds = state.favoriteIds,
                 horizontalPad = horizontalPad,
                 gridMinSize = gridMinSize,
-                onChannelClick = onChannelClick,
+                onChannelClick = { idx -> onChannelClick(argentinaMain, idx) },
                 onToggleFavorite = onToggleFavorite
             )
         }
@@ -686,7 +654,7 @@ private fun MagisMainContent(
                 favoriteIds = state.favoriteIds,
                 horizontalPad = horizontalPad,
                 gridMinSize = gridMinSize,
-                onChannelClick = onChannelClick,
+                onChannelClick = { idx -> onChannelClick(sportsChannels, idx) },
                 onToggleFavorite = onToggleFavorite
             )
         }
@@ -697,7 +665,7 @@ private fun MagisMainContent(
                 favoriteIds = state.favoriteIds,
                 horizontalPad = horizontalPad,
                 gridMinSize = gridMinSize,
-                onChannelClick = onChannelClick,
+                onChannelClick = { idx -> onChannelClick(newsChannels, idx) },
                 onToggleFavorite = onToggleFavorite
             )
         }
@@ -707,54 +675,54 @@ private fun MagisMainContent(
                 "Todas", "Con Portada VOD", "Canales 24hs", "Acción",
                 "Terror", "Comedia", "Drama", "Suspenso", "Clásico", "Sci-Fi"
             )
-            val filtered = remember(movieChannels, movieFilter) {
-                when (movieFilter) {
+            val filtered = remember(movieChannels, state.movieFilter) {
+                when (state.movieFilter) {
                     "Todas" -> movieChannels
                     "Con Portada VOD" -> movieChannels.filter { it.group.equals("Películas VOD", ignoreCase = true) }
                     "Canales 24hs" -> movieChannels.filterNot { it.group.equals("Películas VOD", ignoreCase = true) }
                     "Sci-Fi" -> movieChannels.filter { it.name.contains("sci-fi", ignoreCase = true) }
-                    else -> movieChannels.filter { it.name.contains(movieFilter, ignoreCase = true) }
+                    else -> movieChannels.filter { it.name.contains(state.movieFilter, ignoreCase = true) }
                 }
             }
             FilteredGridContainer(
                 filters = filters,
-                selectedFilter = movieFilter,
+                selectedFilter = state.movieFilter,
                 onSelectFilter = onSelectMovieFilter,
                 itemsList = filtered,
                 favoriteIds = state.favoriteIds,
                 horizontalPad = horizontalPad,
                 gridMinSize = gridMinSize,
-                onChannelClick = onChannelClick,
+                onChannelClick = { idx -> onChannelClick(filtered, idx) },
                 onToggleFavorite = onToggleFavorite
             )
         }
 
         activeSection == MagisSection.SERIES -> {
             val filters = listOf("Todas", "Series VOD", "Series 24hs", "Novelas", "Comedia")
-            val filtered = remember(seriesChannels, seriesFilter) {
-                when (seriesFilter) {
+            val filtered = remember(seriesChannels, state.seriesFilter) {
+                when (state.seriesFilter) {
                     "Todas" -> seriesChannels
                     "Series 24hs" -> seriesChannels.filter { it.group.equals("Series", ignoreCase = true) }
-                    else -> seriesChannels.filter { it.group.equals(seriesFilter, ignoreCase = true) }
+                    else -> seriesChannels.filter { it.group.equals(state.seriesFilter, ignoreCase = true) }
                 }
             }
             FilteredGridContainer(
                 filters = filters,
-                selectedFilter = seriesFilter,
+                selectedFilter = state.seriesFilter,
                 onSelectFilter = onSelectSeriesFilter,
                 itemsList = filtered,
                 favoriteIds = state.favoriteIds,
                 horizontalPad = horizontalPad,
                 gridMinSize = gridMinSize,
-                onChannelClick = onChannelClick,
+                onChannelClick = { idx -> onChannelClick(filtered, idx) },
                 onToggleFavorite = onToggleFavorite
             )
         }
 
         activeSection == MagisSection.DOCS -> {
             val filters = listOf("Todos", "Documentales VOD", "Canales 24hs")
-            val filtered = remember(docsChannels, docsFilter) {
-                when (docsFilter) {
+            val filtered = remember(docsChannels, state.docsFilter) {
+                when (state.docsFilter) {
                     "Todos" -> docsChannels
                     "Documentales VOD" -> docsChannels.filter { it.group.equals("Documentales VOD", ignoreCase = true) }
                     else -> docsChannels.filterNot { it.group.equals("Documentales VOD", ignoreCase = true) }
@@ -762,21 +730,21 @@ private fun MagisMainContent(
             }
             FilteredGridContainer(
                 filters = filters,
-                selectedFilter = docsFilter,
+                selectedFilter = state.docsFilter,
                 onSelectFilter = onSelectDocsFilter,
                 itemsList = filtered,
                 favoriteIds = state.favoriteIds,
                 horizontalPad = horizontalPad,
                 gridMinSize = gridMinSize,
-                onChannelClick = onChannelClick,
+                onChannelClick = { idx -> onChannelClick(filtered, idx) },
                 onToggleFavorite = onToggleFavorite
             )
         }
 
         activeSection == MagisSection.KIDS -> {
             val filters = listOf("Todos", "Dibujos VOD", "Canales 24hs")
-            val filtered = remember(kidsChannels, kidsFilter) {
-                when (kidsFilter) {
+            val filtered = remember(kidsChannels, state.kidsFilter) {
+                when (state.kidsFilter) {
                     "Todos" -> kidsChannels
                     "Dibujos VOD" -> kidsChannels.filter { it.group.equals("Dibujos VOD", ignoreCase = true) }
                     else -> kidsChannels.filterNot { it.group.equals("Dibujos VOD", ignoreCase = true) }
@@ -784,21 +752,21 @@ private fun MagisMainContent(
             }
             FilteredGridContainer(
                 filters = filters,
-                selectedFilter = kidsFilter,
+                selectedFilter = state.kidsFilter,
                 onSelectFilter = onSelectKidsFilter,
                 itemsList = filtered,
                 favoriteIds = state.favoriteIds,
                 horizontalPad = horizontalPad,
                 gridMinSize = gridMinSize,
-                onChannelClick = onChannelClick,
+                onChannelClick = { idx -> onChannelClick(filtered, idx) },
                 onToggleFavorite = onToggleFavorite
             )
         }
 
         activeSection == MagisSection.ANIME -> {
             val filters = listOf("Todos", "Animé VOD", "Canales 24hs")
-            val filtered = remember(animeChannels, animeFilter) {
-                when (animeFilter) {
+            val filtered = remember(animeChannels, state.animeFilter) {
+                when (state.animeFilter) {
                     "Todos" -> animeChannels
                     "Animé VOD" -> animeChannels.filter { it.group.equals("Animé VOD", ignoreCase = true) }
                     else -> animeChannels.filterNot { it.group.equals("Animé VOD", ignoreCase = true) }
@@ -806,13 +774,13 @@ private fun MagisMainContent(
             }
             FilteredGridContainer(
                 filters = filters,
-                selectedFilter = animeFilter,
+                selectedFilter = state.animeFilter,
                 onSelectFilter = onSelectAnimeFilter,
                 itemsList = filtered,
                 favoriteIds = state.favoriteIds,
                 horizontalPad = horizontalPad,
                 gridMinSize = gridMinSize,
-                onChannelClick = onChannelClick,
+                onChannelClick = { idx -> onChannelClick(filtered, idx) },
                 onToggleFavorite = onToggleFavorite
             )
         }
@@ -832,7 +800,7 @@ private fun MagisMainContent(
                     favoriteIds = state.favoriteIds,
                     horizontalPad = horizontalPad,
                     gridMinSize = gridMinSize,
-                    onChannelClick = onChannelClick,
+                    onChannelClick = { idx -> onChannelClick(favoriteChannels, idx) },
                     onToggleFavorite = onToggleFavorite
                 )
             }
@@ -849,7 +817,7 @@ private fun FilteredGridContainer(
     favoriteIds: Set<String>,
     horizontalPad: androidx.compose.ui.unit.Dp,
     gridMinSize: androidx.compose.ui.unit.Dp,
-    onChannelClick: (String) -> Unit,
+    onChannelClick: (Int) -> Unit,
     onToggleFavorite: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -885,7 +853,7 @@ private fun MagisHeroBanner(
     onPlay: () -> Unit,
     onToggleFavorite: () -> Unit,
     quickChannels: List<Channel>,
-    onQuickPlay: (String) -> Unit
+    onQuickPlay: (Int) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -1016,11 +984,9 @@ private fun MagisHeroBanner(
 
         if (quickChannels.isNotEmpty()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(quickChannels, key = { "quick_${it.id}" }) { q ->
+                itemsIndexed(quickChannels, key = { _, q -> "quick_${q.id}" }) { idx, q ->
                     Surface(
-                        modifier = Modifier
-                            .focusable()
-                            .clickable { onQuickPlay(q.url) },
+                        onClick = { onQuickPlay(idx) },
                         color = VisionColors.SurfaceCard,
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(1.dp, VisionColors.Border)
@@ -1060,7 +1026,7 @@ private fun MagisCarouselRow(
     horizontalPad: androidx.compose.ui.unit.Dp,
     isCompact: Boolean,
     onSeeAll: () -> Unit,
-    onChannelClick: (String) -> Unit,
+    onChannelClick: (Int) -> Unit,
     onToggleFavorite: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1108,11 +1074,11 @@ private fun MagisCarouselRow(
             contentPadding = PaddingValues(horizontal = horizontalPad),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(channels, key = { "${title}_${it.id}" }) { ch ->
+            itemsIndexed(channels, key = { _, it -> "${title}_${it.id}" }) { idx, ch ->
                 MagisChannelCard(
                     channel = ch,
                     isFavorite = ch.id in favoriteIds,
-                    onClick = { onChannelClick(ch.url) },
+                    onClick = { onChannelClick(idx) },
                     onToggleFavorite = { onToggleFavorite(ch.id) },
                     modifier = Modifier.width(if (isCompact) 175.dp else 210.dp)
                 )
@@ -1127,7 +1093,7 @@ private fun MagisGridSection(
     favoriteIds: Set<String>,
     horizontalPad: androidx.compose.ui.unit.Dp,
     gridMinSize: androidx.compose.ui.unit.Dp,
-    onChannelClick: (String) -> Unit,
+    onChannelClick: (Int) -> Unit,
     onToggleFavorite: (String) -> Unit
 ) {
     LazyVerticalGrid(
@@ -1137,11 +1103,11 @@ private fun MagisGridSection(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        items(items = itemsList, key = { it.id }) { ch ->
+        itemsIndexed(items = itemsList, key = { _, it -> it.id }) { idx, ch ->
             MagisChannelCard(
                 channel = ch,
                 isFavorite = ch.id in favoriteIds,
-                onClick = { onChannelClick(ch.url) },
+                onClick = { onChannelClick(idx) },
                 onToggleFavorite = { onToggleFavorite(ch.id) },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -1157,12 +1123,13 @@ private fun MagisChannelCard(
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var isFocused by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
     var imageFailed by remember(channel.logoUrl) { mutableStateOf(false) }
 
     val scale by animateFloatAsState(
         targetValue = if (isFocused) 1.05f else 1f,
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = tween(durationMillis = 140),
         label = "magis_card_scale"
     )
 
@@ -1182,14 +1149,12 @@ private fun MagisChannelCard(
     }
 
     Card(
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .onFocusChanged { isFocused = it.isFocused }
-            .focusable()
-            .clickable(onClick = onClick),
+        onClick = onClick,
+        interactionSource = interactionSource,
+        modifier = modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isFocused) VisionColors.SurfaceCardFocused else VisionColors.SurfaceCard
@@ -1249,12 +1214,11 @@ private fun MagisChannelCard(
                     )
                 }
 
-                // Favorito arriba a la derecha
                 Surface(
+                    onClick = onToggleFavorite,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .clickable(onClick = onToggleFavorite),
+                        .padding(6.dp),
                     color = Color.Black.copy(alpha = 0.68f),
                     shape = CircleShape
                 ) {
@@ -1266,7 +1230,6 @@ private fun MagisChannelCard(
                     )
                 }
 
-                // Badge arriba a la izquierda (PELÍCULA / SERIE / DOCU / ANIMÉ / EN VIVO)
                 Surface(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -1316,14 +1279,13 @@ private fun SidebarNavItem(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    var isFocused by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
 
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .onFocusChanged { isFocused = it.isFocused }
-            .focusable()
-            .clickable(onClick = onClick),
+        onClick = onClick,
+        interactionSource = interactionSource,
+        modifier = Modifier.fillMaxWidth(),
         color = when {
             selected -> VisionColors.Primary.copy(alpha = 0.24f)
             isFocused -> VisionColors.SurfaceCardFocused
@@ -1429,9 +1391,7 @@ private fun MagisSearchBar(
 @Composable
 private fun CompactIconButton(text: String, onClick: () -> Unit) {
     Surface(
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
+        onClick = onClick,
         color = VisionColors.SurfaceCard,
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, VisionColors.Border)
@@ -1451,13 +1411,12 @@ private fun CategoryChip(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    var isFocused by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
 
     Surface(
-        modifier = Modifier
-            .onFocusChanged { isFocused = it.isFocused }
-            .focusable()
-            .clickable(onClick = onClick),
+        onClick = onClick,
+        interactionSource = interactionSource,
         color = when {
             selected -> VisionColors.Primary
             isFocused -> VisionColors.SurfaceCardFocused
