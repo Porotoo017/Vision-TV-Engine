@@ -24,7 +24,12 @@ class SettingsViewModel @Inject constructor(
 ) : ViewModel() {
 
     companion object {
-        const val PUBLIC_M3U_URL = "https://iptv-org.github.io/iptv/index.m3u"
+        const val ARGENTINA_MAIN_URL =
+            "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_argentina.m3u8"
+        const val ARGENTINA_FULL_URL =
+            "https://iptv-org.github.io/iptv/countries/ar.m3u"
+        const val WORLD_URL =
+            "https://iptv-org.github.io/iptv/index.m3u"
         const val DEFAULT_PLAYLIST_NAME = "Lista principal"
     }
 
@@ -81,8 +86,18 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun loadDefaultM3u() {
-        _uiState.update { it.copy(urlInput = PUBLIC_M3U_URL) }
-        submitPlaylist(PUBLIC_M3U_URL)
+    fun loadArgentinaMain() {
+        _uiState.update { it.copy(urlInput = ARGENTINA_MAIN_URL) }
+        submitPlaylist(ARGENTINA_MAIN_URL)
+    }
+
+    fun loadArgentinaFull() {
+        _uiState.update { it.copy(urlInput = ARGENTINA_FULL_URL) }
+        submitPlaylist(ARGENTINA_FULL_URL)
+    }
+
+    fun loadWorldList() {
+        _uiState.update { it.copy(urlInput = WORLD_URL) }
+        submitPlaylist(WORLD_URL)
     }
 }
