@@ -1,8 +1,6 @@
 package com.vision.tv.player
 
 import android.annotation.SuppressLint
-import android.content.Intent
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent as NativeKeyEvent
@@ -46,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -150,7 +147,7 @@ object YouTubeHelper {
               <div id="player-wrap">
                 <iframe
                   id="ytplayer"
-                  src="https://www.youtube.com/embed/$safeId?autoplay=1&playsinline=1&controls=1&rel=0&fs=1&modestbranding=1&enablejsapi=1&origin=$APP_ORIGIN"
+                  src="https://www.youtube.com/embed/$safeId?autoplay=1&playsinline=1&controls=1&rel=0&fs=1&iv_load_policy=3&modestbranding=1&enablejsapi=1&origin=$APP_ORIGIN"
                   referrerpolicy="strict-origin-when-cross-origin"
                   allow="autoplay; encrypted-media; picture-in-picture; fullscreen; accelerometer; gyroscope"
                   allowfullscreen
@@ -211,7 +208,6 @@ fun YouTubePlayerView(
     onNextChannel: () -> Unit = {},
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
     var resolvedTarget by remember(url) { mutableStateOf<YouTubeTarget?>(null) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var showControls by remember(url) { mutableStateOf(true) }
@@ -375,6 +371,8 @@ fun YouTubePlayerView(
                                           try { btn.click(); } catch(e) {}
                                         }
                                         if (location.hostname === 'm.youtube.com') {
+                                          var hdr = document.querySelector('ytm-mobile-topbar-renderer, #header-bar, header');
+                                          if (hdr) hdr.style.display = 'none';
                                           var playerBox = document.querySelector('#player-container-id, .player-container, ytm-player');
                                           if (playerBox) {
                                             playerBox.style.position = 'fixed';
@@ -517,21 +515,6 @@ fun YouTubePlayerView(
                         }
                     }
 
-                    Button(
-                        onClick = {
-                            runCatching {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                                context.startActivity(intent)
-                            }
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = VisionColors.Primary.copy(alpha = 0.82f),
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Text("YouTube", fontWeight = FontWeight.SemiBold)
-                    }
                 }
             }
         }
