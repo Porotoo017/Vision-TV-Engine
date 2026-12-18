@@ -34,11 +34,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    viewModel: SettingsViewModel
+    viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -64,7 +65,44 @@ fun SettingsScreen(
         )
 
         Text(
-            text = "Cargar lista IPTV (.m3u / .m3u8)",
+            text = "Canales argentinos preinstalados",
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Button(
+                onClick = { viewModel.loadArgentinaMain() },
+                enabled = !state.isLoading,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("🇦🇷 Principales (Telefe, 13, 9, América)")
+            }
+
+            OutlinedButton(
+                onClick = { viewModel.loadArgentinaFull() },
+                enabled = !state.isLoading,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("🇦🇷 Argentina completa (+200 / TyC)")
+            }
+        }
+
+        OutlinedButton(
+            onClick = { viewModel.loadWorldList() },
+            enabled = !state.isLoading,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("🌎 Cargar IPTV-org Mundial")
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "O pegar una URL M3U personalizada (Flow, Telecentro, DirecTV, etc.)",
             style = MaterialTheme.typography.titleMedium,
             color = Color.White
         )
@@ -104,23 +142,9 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text("Agregar lista")
-            }
-
-            OutlinedButton(
-                onClick = { viewModel.loadDefaultM3u() },
-                enabled = !state.isLoading,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Cargar iptv-org")
+                Text("Agregar lista manual")
             }
         }
-
-        Text(
-            text = "Acceso rápido: ${SettingsViewModel.PUBLIC_M3U_URL}",
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.Gray
-        )
 
         state.message?.let { feedback ->
             Card(
@@ -155,7 +179,7 @@ fun SettingsScreen(
                     color = Color.White
                 )
                 Text(
-                    text = "Esta app solo reproduce listas M3U que el usuario carga.",
+                    text = "Esta app solo reproduce listas M3U que el usuario carga. El usuario es responsable de las fuentes.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.LightGray
                 )
