@@ -437,7 +437,7 @@ private fun MagisMainContent(
             if (searchResults.isEmpty()) {
                 EmptyStateBox(
                     icon = "🔎",
-                    title = "Sin resultados para "$searchQuery"",
+                    title = "Sin resultados para \"$searchQuery\"",
                     subtitle = "Probá con Telefe, TN, TyC, Película o Serie",
                     ctaLabel = "Limpiar búsqueda",
                     onCta = { onNavigate(activeSection) }
