@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -61,21 +63,46 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            OutlinedButton(onClick = onBack) {
+            OutlinedButton(onClick = onBack, shape = RoundedCornerShape(12.dp)) {
                 Text("← Volver")
             }
 
             Text(
-                text = "Configuración de Listas M3U",
+                text = "Ajustes y Fuentes de TV",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = VisionColors.TextPrimary
             )
 
+            Button(
+                onClick = { viewModel.refreshFullMagisCatalog() },
+                enabled = !state.isLoading,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = VisionColors.Primary,
+                    contentColor = Color.White
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (state.isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(
+                    "🔄 Actualizar catálogo completo (Argentina + Películas + Series)",
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
             Text(
-                text = "Canales argentinos preinstalados",
+                text = "Paquetes rápidos",
                 style = MaterialTheme.typography.titleMedium,
-                color = Color.White
+                color = VisionColors.TextPrimary,
+                fontWeight = FontWeight.SemiBold
             )
 
             if (isCompact) {
@@ -83,20 +110,20 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Button(
+                    OutlinedButton(
                         onClick = { viewModel.loadArgentinaMain() },
                         enabled = !state.isLoading,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("🇦🇷 Principales (Telefe, 13, 9, América)")
+                        Text("🇦🇷 Principales Argentina (Free-TV)")
                     }
 
                     OutlinedButton(
-                        onClick = { viewModel.loadArgentinaFull() },
+                        onClick = { viewModel.loadPlutoCinemaAndSeries() },
                         enabled = !state.isLoading,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("🇦🇷 Argentina completa (+200 / TyC)")
+                        Text("🎬 Pluto TV Cine & Series AR")
                     }
                 }
             } else {
@@ -104,38 +131,39 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Button(
+                    OutlinedButton(
                         onClick = { viewModel.loadArgentinaMain() },
                         enabled = !state.isLoading,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("🇦🇷 Principales (Telefe, 13, 9, América)")
+                        Text("🇦🇷 Principales Argentina (Free-TV)")
                     }
 
                     OutlinedButton(
-                        onClick = { viewModel.loadArgentinaFull() },
+                        onClick = { viewModel.loadPlutoCinemaAndSeries() },
                         enabled = !state.isLoading,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("🇦🇷 Argentina completa (+200 / TyC)")
+                        Text("🎬 Pluto TV Cine & Series AR")
                     }
                 }
             }
 
             OutlinedButton(
-                onClick = { viewModel.loadWorldList() },
+                onClick = { viewModel.loadArgentinaFull() },
                 enabled = !state.isLoading,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("🌎 Cargar IPTV-org Mundial")
+                Text("📺 Cargar lista completa IPTV-org AR (incluye regionales)")
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = "O pegar una URL M3U personalizada (Flow, Telecentro, DirecTV, etc.)",
+                text = "Agregar URL M3U personalizada",
                 style = MaterialTheme.typography.titleMedium,
-                color = Color.White
+                color = VisionColors.TextPrimary,
+                fontWeight = FontWeight.SemiBold
             )
 
             OutlinedTextField(
@@ -155,32 +183,19 @@ fun SettingsScreen(
                 )
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Button(
+                onClick = { viewModel.submitPlaylist() },
+                enabled = !state.isLoading,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Button(
-                    onClick = { viewModel.submitPlaylist() },
-                    enabled = !state.isLoading,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    if (state.isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    Text("Agregar lista manual")
-                }
+                Text("Agregar lista manual", fontWeight = FontWeight.SemiBold)
             }
 
             state.message?.let { feedback ->
                 Card(
                     colors = CardDefaults.cardColors(
-                        containerColor = if (state.isError) Color(0xFF5C1A1A) else Color(0xFF1A3A5C)
+                        containerColor = if (state.isError) Color(0xFF5C1A1A) else Color(0xFF143554)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -193,8 +208,6 @@ fun SettingsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
             Card(
                 colors = CardDefaults.cardColors(containerColor = VisionColors.SurfaceElevated),
                 modifier = Modifier.fillMaxWidth()
@@ -204,13 +217,13 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "Aviso legal",
+                        text = "Fuentes integradas",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = VisionColors.PrimaryGlow
                     )
                     Text(
-                        text = "Esta app solo reproduce listas M3U que el usuario carga. El usuario es responsable de las fuentes.",
+                        text = "Incluye señales nacionales verificadas de Argentina, transmisiones oficiales en vivo 24hs, canales FAST de Pluto TV en español y estrenos gratuitos vía YouTube oficial.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = VisionColors.TextSecondary
                     )

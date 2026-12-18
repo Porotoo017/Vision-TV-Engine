@@ -21,6 +21,9 @@ interface ChannelDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(channels: List<Channel>)
+
+    @Query("DELETE FROM channels")
+    suspend fun deleteAll()
 }
 
 @Dao

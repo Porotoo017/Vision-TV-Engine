@@ -18,7 +18,8 @@ data class HomeUiState(
     val isLoading: Boolean = true,
     val isPreloading: Boolean = false,
     val error: String? = null,
-    val channels: List<Channel> = emptyList()
+    val channels: List<Channel> = emptyList(),
+    val favoriteIds: Set<String> = emptySet()
 )
 
 @HiltViewModel
@@ -31,21 +32,8 @@ class HomeViewModel @Inject constructor(
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
     init {
-        val shouldPreload = !preloadManager.wasPreloaded()
-        if (shouldPreload) {
-            _state.update { it.copy(isPreloading = true) }
-            viewModelScope.launch {
-                val total = runCatching { preloadManager.preloadAll() }.getOrDefault(0)
-                if (total > 0) {
-                    preloadManager.markPreloaded()
-                }
-                _state.update { current ->
-                    current.copy(
-                        isPreloading = false,
-                        isLoading = false
-                    )
-                }
-            }
+        if (!preloadManager.wasPreloaded()) {
+            refreshCatalog(clearOld = true)
         }
 
         viewModelScope.launch {
@@ -67,6 +55,37 @@ class HomeViewModel @Inject constructor(
                         )
                     }
                 }
+        }
+
+        viewModelScope.launch {
+            repository.getFavoriteIds()
+                .catch { }
+                .collect { ids ->
+                    _state.update { it.copy(favoriteIds = ids.toSet()) }
+                }
+        }
+    }
+
+    fun refreshCatalog(clearOld: Boolean = false) {
+        if (_state.value.isPreloading) return
+        _state.update { it.copy(isPreloading = true) }
+        viewModelScope.launch {
+            val total = runCatching { preloadManager.preloadAll(clearOld = clearOld) }.getOrDefault(0)
+            if (total > 0) {
+                preloadManager.markPreloaded()
+            }
+            _state.update { current ->
+                current.copy(
+                    isPreloading = false,
+                    isLoading = false
+                )
+            }
+        }
+    }
+
+    fun toggleFavorite(channelId: String) {
+        viewModelScope.launch {
+            runCatching { repository.toggleFavorite(channelId) }
         }
     }
 }

@@ -3,6 +3,7 @@ package com.vision.tv.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vision.tv.data.ChannelRepository
+import com.vision.tv.data.PreloadManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,17 +21,18 @@ data class SettingsUiState(
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val repository: ChannelRepository
+    private val repository: ChannelRepository,
+    private val preloadManager: PreloadManager
 ) : ViewModel() {
 
     companion object {
         const val ARGENTINA_MAIN_URL =
             "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_argentina.m3u8"
+        const val PLUTO_AR_URL =
+            "https://raw.githubusercontent.com/BuddyChewChew/app-m3u-generator/main/playlists/plutotv_ar.m3u"
         const val ARGENTINA_FULL_URL =
             "https://iptv-org.github.io/iptv/countries/ar.m3u"
-        const val WORLD_URL =
-            "https://iptv-org.github.io/iptv/index.m3u"
-        const val DEFAULT_PLAYLIST_NAME = "Lista principal"
+        const val DEFAULT_PLAYLIST_NAME = "Lista personalizada"
     }
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -42,11 +44,11 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun submitPlaylist(targetUrl: String = _uiState.value.urlInput) {
+    fun submitPlaylist(targetUrl: String = _uiState.value.urlInput, filterProvincial: Boolean = false) {
         val cleanUrl = targetUrl.trim()
         if (cleanUrl.isEmpty()) {
             _uiState.update {
-                it.copy(message = "Ingresa la URL de una lista M3U.", isError = true)
+                it.copy(message = "Ingresá la URL de una lista M3U.", isError = true)
             }
             return
         }
@@ -64,13 +66,13 @@ class SettingsViewModel @Inject constructor(
                 it.copy(urlInput = cleanUrl, isLoading = true, message = null, isError = false)
             }
 
-            val result = repository.addPlaylist(cleanUrl, DEFAULT_PLAYLIST_NAME)
+            val result = repository.addPlaylist(cleanUrl, DEFAULT_PLAYLIST_NAME, filterProvincial)
 
             result.onSuccess { count ->
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        message = "Lista cargada correctamente ($count canales).",
+                        message = "Lista cargada correctamente ($count señales activas).",
                         isError = false
                     )
                 }
@@ -86,18 +88,43 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun refreshFullMagisCatalog() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, message = null, isError = false) }
+            val result = runCatching { preloadManager.preloadAll(clearOld = true) }
+            result.onSuccess { total ->
+                preloadManager.markPreloaded()
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        message = "Catálogo actualizado: $total señales, películas y series listas.",
+                        isError = false
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        message = err.message ?: "Error al actualizar catálogo.",
+                        isError = true
+                    )
+                }
+            }
+        }
+    }
+
     fun loadArgentinaMain() {
         _uiState.update { it.copy(urlInput = ARGENTINA_MAIN_URL) }
-        submitPlaylist(ARGENTINA_MAIN_URL)
+        submitPlaylist(ARGENTINA_MAIN_URL, filterProvincial = true)
+    }
+
+    fun loadPlutoCinemaAndSeries() {
+        _uiState.update { it.copy(urlInput = PLUTO_AR_URL) }
+        submitPlaylist(PLUTO_AR_URL, filterProvincial = false)
     }
 
     fun loadArgentinaFull() {
         _uiState.update { it.copy(urlInput = ARGENTINA_FULL_URL) }
-        submitPlaylist(ARGENTINA_FULL_URL)
-    }
-
-    fun loadWorldList() {
-        _uiState.update { it.copy(urlInput = WORLD_URL) }
-        submitPlaylist(WORLD_URL)
+        submitPlaylist(ARGENTINA_FULL_URL, filterProvincial = false)
     }
 }

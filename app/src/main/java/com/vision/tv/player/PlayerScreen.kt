@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,12 +46,27 @@ fun PlayerScreen(
     onBack: () -> Unit,
     viewModel: PlayerViewModel
 ) {
+    val isYouTube = remember(url) { YouTubeHelper.isYouTubeUrl(url) }
     val controllerState by viewModel.playerState.collectAsState()
     val playerFocusRequester = remember { FocusRequester() }
 
     BackHandler {
         viewModel.stop()
         onBack()
+    }
+
+    if (isYouTube) {
+        LaunchedEffect(url) {
+            viewModel.stop()
+        }
+        YouTubePlayerView(
+            url = url,
+            onBack = {
+                viewModel.stop()
+                onBack()
+            }
+        )
+        return
     }
 
     LaunchedEffect(url) {
@@ -113,6 +129,11 @@ fun PlayerScreen(
                 viewModel.stop()
                 onBack()
             },
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.Black.copy(alpha = 0.72f),
+                contentColor = Color.White
+            ),
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(16.dp)
@@ -138,7 +159,7 @@ fun PlayerScreen(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = "Buffering...",
+                            text = "Cargando señal...",
                             color = Color.White,
                             style = MaterialTheme.typography.bodyLarge
                         )

@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -32,6 +35,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,6 +62,14 @@ import com.vision.tv.data.model.Channel
 import com.vision.tv.ui.home.HomeViewModel
 import com.vision.tv.ui.theme.VisionColors
 
+private enum class MagisSection(val label: String, val icon: String) {
+    HOME("Inicio", "🏠"),
+    LIVE_TV("TV en Vivo", "📺"),
+    MOVIES("Películas", "🎬"),
+    SERIES("Series", "🍿"),
+    FAVORITES("Favoritos", "⭐")
+}
+
 @Composable
 fun HomeScreen(
     onChannelClick: (String) -> Unit,
@@ -65,25 +77,76 @@ fun HomeScreen(
     viewModel: HomeViewModel
 ) {
     val state by viewModel.state.collectAsState()
+    var activeSection by remember { mutableStateOf(MagisSection.HOME) }
     var searchQuery by remember { mutableStateOf("") }
-    var selectedGroup by remember { mutableStateOf<String?>(null) }
+    var liveGroupFilter by remember { mutableStateOf<String?>(null) }
+    var movieFilter by remember { mutableStateOf("Todas") }
+    var seriesFilter by remember { mutableStateOf("Todas") }
 
-    val groups = remember(state.channels) {
-        state.channels
-            .mapNotNull { it.group?.takeIf { g -> g.isNotBlank() } }
-            .distinct()
-            .sorted()
+    // Categorización estilo Magis TV
+    val argentinaMain = remember(state.channels) {
+        state.channels.filter { it.group.equals("Argentina", ignoreCase = true) }
+    }
+    val newsChannels = remember(state.channels) {
+        state.channels.filter { it.group.equals("Noticias", ignoreCase = true) }
+    }
+    val sportsChannels = remember(state.channels) {
+        state.channels.filter { it.group.equals("Deportes", ignoreCase = true) }
+    }
+    val movieChannels = remember(state.channels) {
+        state.channels.filter {
+            val g = it.group.orEmpty()
+            g.equals("Películas VOD", ignoreCase = true) ||
+                g.equals("Películas", ignoreCase = true) ||
+                g.equals("Cine", ignoreCase = true)
+        }.sortedByDescending { it.group.equals("Películas VOD", ignoreCase = true) }
+    }
+    val seriesChannels = remember(state.channels) {
+        state.channels.filter {
+            val g = it.group.orEmpty()
+            g.equals("Series VOD", ignoreCase = true) ||
+                g.equals("Series", ignoreCase = true) ||
+                g.equals("Novelas", ignoreCase = true) ||
+                g.equals("Comedia", ignoreCase = true) ||
+                g.equals("Anime", ignoreCase = true)
+        }.sortedByDescending { it.group.equals("Series VOD", ignoreCase = true) }
+    }
+    val kidsChannels = remember(state.channels) {
+        state.channels.filter {
+            val g = it.group.orEmpty()
+            g.equals("Infantil", ignoreCase = true) || g.equals("Anime", ignoreCase = true)
+        }
+    }
+    val liveTvChannels = remember(state.channels) {
+        state.channels.filterNot {
+            val g = it.group.orEmpty()
+            g.equals("Películas VOD", ignoreCase = true) || g.equals("Series VOD", ignoreCase = true)
+        }
+    }
+    val liveGroups = remember(liveTvChannels) {
+        val preferred = listOf(
+            "Argentina", "Noticias", "Deportes", "Entretenimiento",
+            "Películas", "Series", "Novelas", "Comedia", "Infantil", "Anime", "Música"
+        )
+        val present = liveTvChannels.mapNotNull { it.group?.takeIf { g -> g.isNotBlank() } }.toSet()
+        preferred.filter { it in present } + (present - preferred.toSet()).sorted()
+    }
+    val favoriteChannels = remember(state.channels, state.favoriteIds) {
+        state.channels.filter { it.id in state.favoriteIds }
+    }
+    val searchResults = remember(state.channels, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isEmpty()) emptyList()
+        else state.channels.filter {
+            it.name.contains(q, ignoreCase = true) ||
+                it.group.orEmpty().contains(q, ignoreCase = true)
+        }
     }
 
-    val filteredChannels = remember(state.channels, searchQuery, selectedGroup) {
-        val q = searchQuery.trim()
-        state.channels.filter { ch ->
-            val matchesQuery = q.isEmpty() ||
-                ch.name.contains(q, ignoreCase = true) ||
-                ch.group.orEmpty().contains(q, ignoreCase = true)
-            val matchesGroup = selectedGroup == null || ch.group == selectedGroup
-            matchesQuery && matchesGroup
-        }
+    val heroChannel = remember(argentinaMain, state.channels) {
+        argentinaMain.firstOrNull { it.name.equals("Telefe", ignoreCase = true) }
+            ?: argentinaMain.firstOrNull()
+            ?: state.channels.firstOrNull()
     }
 
     BoxWithConstraints(
@@ -91,162 +154,726 @@ fun HomeScreen(
             .fillMaxSize()
             .background(VisionColors.Background)
     ) {
-        val isCompact = maxWidth < 700.dp
-        val horizontalPad = if (isCompact) 16.dp else 32.dp
-        val gridMinSize = if (isCompact) 150.dp else 210.dp
+        val isCompact = maxWidth < 720.dp
+        val horizontalPad = if (isCompact) 14.dp else 28.dp
+        val gridMinSize = if (isCompact) 156.dp else 205.dp
 
-        Column(modifier = Modifier.fillMaxSize()) {
-
-            // ============ TOP BAR ============
-            if (isCompact) {
+        if (isCompact) {
+            // ============ MODO CELULAR (BOTTOM BAR + TOP HEADER) ============
+            Column(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = horizontalPad, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .background(VisionColors.Sidebar)
+                        .padding(horizontal = horizontalPad, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        BrandHeader(channelCount = state.channels.size)
-                        SettingsHeaderButton(onClick = onOpenSettings)
+                        MagisLogoRow(
+                            subtitle = if (state.isPreloading) "Actualizando..." else "${state.channels.size} disponibles"
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CompactIconButton(
+                                text = if (state.isPreloading) "⏳" else "↻",
+                                onClick = { viewModel.refreshCatalog(clearOld = false) }
+                            )
+                            CompactIconButton(
+                                text = "⚙",
+                                onClick = onOpenSettings
+                            )
+                        }
                     }
-                    SearchChannelField(
+
+                    MagisSearchBar(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-            } else {
+
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    MagisMainContent(
+                        state = state,
+                        activeSection = activeSection,
+                        searchQuery = searchQuery,
+                        searchResults = searchResults,
+                        heroChannel = heroChannel,
+                        argentinaMain = argentinaMain,
+                        newsChannels = newsChannels,
+                        sportsChannels = sportsChannels,
+                        movieChannels = movieChannels,
+                        seriesChannels = seriesChannels,
+                        kidsChannels = kidsChannels,
+                        liveTvChannels = liveTvChannels,
+                        liveGroups = liveGroups,
+                        liveGroupFilter = liveGroupFilter,
+                        onSelectLiveGroup = { liveGroupFilter = it },
+                        movieFilter = movieFilter,
+                        onSelectMovieFilter = { movieFilter = it },
+                        seriesFilter = seriesFilter,
+                        onSelectSeriesFilter = { seriesFilter = it },
+                        favoriteChannels = favoriteChannels,
+                        horizontalPad = horizontalPad,
+                        gridMinSize = gridMinSize,
+                        isCompact = true,
+                        onNavigate = { sec ->
+                            searchQuery = ""
+                            activeSection = sec
+                        },
+                        onChannelClick = onChannelClick,
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        onOpenSettings = onOpenSettings
+                    )
+                }
+
+                // Magis Bottom Nav Bar
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = horizontalPad, vertical = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .background(VisionColors.Sidebar)
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    BrandHeader(channelCount = state.channels.size)
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        SearchChannelField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            modifier = Modifier.widthIn(min = 240.dp, max = 380.dp)
-                        )
-                        SettingsHeaderButton(onClick = onOpenSettings)
-                    }
-                }
-            }
-
-            // ============ CATEGORÍAS ============
-            if (groups.isNotEmpty()) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = horizontalPad),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(bottom = 12.dp)
-                ) {
-                    item {
-                        CategoryChip(
-                            label = "Todos",
-                            selected = selectedGroup == null,
-                            onClick = { selectedGroup = null }
-                        )
-                    }
-                    items(items = groups, key = { it }) { group ->
-                        CategoryChip(
-                            label = group,
-                            selected = selectedGroup == group,
-                            onClick = { selectedGroup = group }
-                        )
-                    }
-                }
-            }
-
-            // ============ CONTENIDO ============
-            when {
-                state.isLoading -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = VisionColors.Primary)
-                            Spacer(Modifier.height(16.dp))
-                            Text(
-                                text = "Cargando canales...",
-                                color = VisionColors.TextSecondary
-                            )
-                        }
-                    }
-                }
-
-                filteredChannels.isEmpty() -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                            modifier = Modifier.padding(horizontalPad)
+                    MagisSection.entries.forEach { sec ->
+                        val selected = activeSection == sec && searchQuery.isBlank()
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 2.dp)
+                                .clickable {
+                                    searchQuery = ""
+                                    activeSection = sec
+                                },
+                            color = if (selected) VisionColors.Primary.copy(alpha = 0.2f) else Color.Transparent,
+                            shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text(
-                                text = if (state.channels.isEmpty()) "📡" else "🔎",
-                                style = MaterialTheme.typography.displayLarge
-                            )
-                            Text(
-                                text = if (state.channels.isEmpty()) {
-                                    "Todavía no hay canales cargados"
-                                } else {
-                                    "No se encontraron canales para \"$searchQuery\""
-                                },
-                                style = MaterialTheme.typography.titleLarge,
-                                color = VisionColors.TextPrimary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = if (state.channels.isEmpty()) {
-                                    "Cargá una lista M3U para empezar a ver TV"
-                                } else {
-                                    "Probá con otra búsqueda o categoría"
-                                },
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = VisionColors.TextSecondary
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Button(
-                                onClick = onOpenSettings,
-                                shape = RoundedCornerShape(14.dp)
+                            Column(
+                                modifier = Modifier.padding(vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
+                                Text(text = sec.icon, style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    text = "Ir a Ajustes",
-                                    fontWeight = FontWeight.SemiBold
+                                    text = sec.label,
+                                    color = if (selected) VisionColors.PrimaryGlow else VisionColors.TextSecondary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
                 }
+            }
+        } else {
+            // ============ MODO ANDROID TV / TABLET (SIDEBAR LATERAL ESTILO MAGIS TV) ============
+            Row(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .width(210.dp)
+                        .fillMaxHeight()
+                        .background(VisionColors.Sidebar)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MagisLogoRow(
+                            subtitle = if (state.isPreloading) "Actualizando..." else "${state.channels.size} señales"
+                        )
+                        Spacer(Modifier.height(12.dp))
 
-                else -> {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = gridMinSize),
-                        contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.fillMaxSize()
+                        MagisSection.entries.forEach { sec ->
+                            val selected = activeSection == sec && searchQuery.isBlank()
+                            SidebarNavItem(
+                                icon = sec.icon,
+                                label = sec.label,
+                                selected = selected,
+                                onClick = {
+                                    searchQuery = ""
+                                    activeSection = sec
+                                }
+                            )
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SidebarNavItem(
+                            icon = if (state.isPreloading) "⏳" else "🔄",
+                            label = "Actualizar",
+                            selected = false,
+                            onClick = { viewModel.refreshCatalog(clearOld = false) }
+                        )
+                        SidebarNavItem(
+                            icon = "⚙",
+                            label = "Ajustes",
+                            selected = false,
+                            onClick = onOpenSettings
+                        )
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = horizontalPad, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        items(
-                            items = filteredChannels,
-                            key = { it.id }
-                        ) { channel ->
-                            PremiumChannelCard(
-                                channel = channel,
-                                onClick = { onChannelClick(channel.url) }
+                        Column {
+                            Text(
+                                text = if (searchQuery.isNotBlank()) {
+                                    "Resultados de búsqueda"
+                                } else {
+                                    "${activeSection.icon}  ${activeSection.label}"
+                                },
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = VisionColors.TextPrimary
+                            )
+                            Text(
+                                text = "Argentina HD • Películas • Series • Deportes",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VisionColors.TextSecondary
+                            )
+                        }
+
+                        MagisSearchBar(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            modifier = Modifier.widthIn(min = 260.dp, max = 380.dp)
+                        )
+                    }
+
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        MagisMainContent(
+                            state = state,
+                            activeSection = activeSection,
+                            searchQuery = searchQuery,
+                            searchResults = searchResults,
+                            heroChannel = heroChannel,
+                            argentinaMain = argentinaMain,
+                            newsChannels = newsChannels,
+                            sportsChannels = sportsChannels,
+                            movieChannels = movieChannels,
+                            seriesChannels = seriesChannels,
+                            kidsChannels = kidsChannels,
+                            liveTvChannels = liveTvChannels,
+                            liveGroups = liveGroups,
+                            liveGroupFilter = liveGroupFilter,
+                            onSelectLiveGroup = { liveGroupFilter = it },
+                            movieFilter = movieFilter,
+                            onSelectMovieFilter = { movieFilter = it },
+                            seriesFilter = seriesFilter,
+                            onSelectSeriesFilter = { seriesFilter = it },
+                            favoriteChannels = favoriteChannels,
+                            horizontalPad = horizontalPad,
+                            gridMinSize = gridMinSize,
+                            isCompact = false,
+                            onNavigate = { sec ->
+                                searchQuery = ""
+                                activeSection = sec
+                            },
+                            onChannelClick = onChannelClick,
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            onOpenSettings = onOpenSettings
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MagisMainContent(
+    state: com.vision.tv.ui.home.HomeUiState,
+    activeSection: MagisSection,
+    searchQuery: String,
+    searchResults: List<Channel>,
+    heroChannel: Channel?,
+    argentinaMain: List<Channel>,
+    newsChannels: List<Channel>,
+    sportsChannels: List<Channel>,
+    movieChannels: List<Channel>,
+    seriesChannels: List<Channel>,
+    kidsChannels: List<Channel>,
+    liveTvChannels: List<Channel>,
+    liveGroups: List<String>,
+    liveGroupFilter: String?,
+    onSelectLiveGroup: (String?) -> Unit,
+    movieFilter: String,
+    onSelectMovieFilter: (String) -> Unit,
+    seriesFilter: String,
+    onSelectSeriesFilter: (String) -> Unit,
+    favoriteChannels: List<Channel>,
+    horizontalPad: androidx.compose.ui.unit.Dp,
+    gridMinSize: androidx.compose.ui.unit.Dp,
+    isCompact: Boolean,
+    onNavigate: (MagisSection) -> Unit,
+    onChannelClick: (String) -> Unit,
+    onToggleFavorite: (String) -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    when {
+        state.isLoading && state.channels.isEmpty() -> {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(color = VisionColors.Primary)
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = "Cargando señales actualizadas...",
+                        color = VisionColors.TextSecondary
+                    )
+                }
+            }
+        }
+
+        searchQuery.isNotBlank() -> {
+            if (searchResults.isEmpty()) {
+                EmptyStateBox(
+                    icon = "🔎",
+                    title = "Sin resultados para "$searchQuery"",
+                    subtitle = "Probá con Telefe, TN, TyC, Película o Serie",
+                    ctaLabel = "Limpiar búsqueda",
+                    onCta = { onNavigate(activeSection) }
+                )
+            } else {
+                MagisGridSection(
+                    itemsList = searchResults,
+                    favoriteIds = state.favoriteIds,
+                    horizontalPad = horizontalPad,
+                    gridMinSize = gridMinSize,
+                    onChannelClick = onChannelClick,
+                    onToggleFavorite = onToggleFavorite
+                )
+            }
+        }
+
+        activeSection == MagisSection.HOME -> {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(22.dp)
+            ) {
+                if (heroChannel != null) {
+                    item {
+                        MagisHeroBanner(
+                            channel = heroChannel,
+                            isFavorite = heroChannel.id in state.favoriteIds,
+                            horizontalPad = horizontalPad,
+                            isCompact = isCompact,
+                            onPlay = { onChannelClick(heroChannel.url) },
+                            onToggleFavorite = { onToggleFavorite(heroChannel.id) },
+                            quickChannels = (argentinaMain + newsChannels).distinctBy { it.id }.take(6),
+                            onQuickPlay = onChannelClick
+                        )
+                    }
+                }
+
+                if (argentinaMain.isNotEmpty()) {
+                    item {
+                        MagisCarouselRow(
+                            title = "🇦🇷 Canales Principales de Argentina",
+                            badge = "EN VIVO",
+                            channels = argentinaMain,
+                            favoriteIds = state.favoriteIds,
+                            horizontalPad = horizontalPad,
+                            isCompact = isCompact,
+                            onSeeAll = { onNavigate(MagisSection.LIVE_TV) },
+                            onChannelClick = onChannelClick,
+                            onToggleFavorite = onToggleFavorite
+                        )
+                    }
+                }
+
+                if (newsChannels.isNotEmpty()) {
+                    item {
+                        MagisCarouselRow(
+                            title = "📰 Noticias 24 Horas",
+                            badge = "24/7",
+                            channels = newsChannels,
+                            favoriteIds = state.favoriteIds,
+                            horizontalPad = horizontalPad,
+                            isCompact = isCompact,
+                            onSeeAll = {
+                                onSelectLiveGroup("Noticias")
+                                onNavigate(MagisSection.LIVE_TV)
+                            },
+                            onChannelClick = onChannelClick,
+                            onToggleFavorite = onToggleFavorite
+                        )
+                    }
+                }
+
+                if (sportsChannels.isNotEmpty()) {
+                    item {
+                        MagisCarouselRow(
+                            title = "⚽ Deportes en Vivo",
+                            badge = "DEPORTES",
+                            channels = sportsChannels,
+                            favoriteIds = state.favoriteIds,
+                            horizontalPad = horizontalPad,
+                            isCompact = isCompact,
+                            onSeeAll = {
+                                onSelectLiveGroup("Deportes")
+                                onNavigate(MagisSection.LIVE_TV)
+                            },
+                            onChannelClick = onChannelClick,
+                            onToggleFavorite = onToggleFavorite
+                        )
+                    }
+                }
+
+                if (movieChannels.isNotEmpty()) {
+                    item {
+                        MagisCarouselRow(
+                            title = "🎬 Películas y Cine en Español",
+                            badge = "CINE",
+                            channels = movieChannels.take(30),
+                            favoriteIds = state.favoriteIds,
+                            horizontalPad = horizontalPad,
+                            isCompact = isCompact,
+                            onSeeAll = { onNavigate(MagisSection.MOVIES) },
+                            onChannelClick = onChannelClick,
+                            onToggleFavorite = onToggleFavorite
+                        )
+                    }
+                }
+
+                if (seriesChannels.isNotEmpty()) {
+                    item {
+                        MagisCarouselRow(
+                            title = "🍿 Series, Novelas y Comedia",
+                            badge = "SERIES",
+                            channels = seriesChannels.take(30),
+                            favoriteIds = state.favoriteIds,
+                            horizontalPad = horizontalPad,
+                            isCompact = isCompact,
+                            onSeeAll = { onNavigate(MagisSection.SERIES) },
+                            onChannelClick = onChannelClick,
+                            onToggleFavorite = onToggleFavorite
+                        )
+                    }
+                }
+
+                if (kidsChannels.isNotEmpty()) {
+                    item {
+                        MagisCarouselRow(
+                            title = "🧒 Infantil y Anime",
+                            badge = "KIDS",
+                            channels = kidsChannels.take(25),
+                            favoriteIds = state.favoriteIds,
+                            horizontalPad = horizontalPad,
+                            isCompact = isCompact,
+                            onSeeAll = {
+                                onSelectLiveGroup("Infantil")
+                                onNavigate(MagisSection.LIVE_TV)
+                            },
+                            onChannelClick = onChannelClick,
+                            onToggleFavorite = onToggleFavorite
+                        )
+                    }
+                }
+            }
+        }
+
+        activeSection == MagisSection.LIVE_TV -> {
+            val filtered = remember(liveTvChannels, liveGroupFilter) {
+                if (liveGroupFilter == null) liveTvChannels
+                else liveTvChannels.filter { it.group.equals(liveGroupFilter, ignoreCase = true) }
+            }
+            Column(modifier = Modifier.fillMaxSize()) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        CategoryChip(
+                            label = "Todos",
+                            selected = liveGroupFilter == null,
+                            onClick = { onSelectLiveGroup(null) }
+                        )
+                    }
+                    items(liveGroups, key = { it }) { g ->
+                        CategoryChip(
+                            label = g,
+                            selected = liveGroupFilter == g,
+                            onClick = { onSelectLiveGroup(g) }
+                        )
+                    }
+                }
+                MagisGridSection(
+                    itemsList = filtered,
+                    favoriteIds = state.favoriteIds,
+                    horizontalPad = horizontalPad,
+                    gridMinSize = gridMinSize,
+                    onChannelClick = onChannelClick,
+                    onToggleFavorite = onToggleFavorite
+                )
+            }
+        }
+
+        activeSection == MagisSection.MOVIES -> {
+            val filters = listOf(
+                "Todas", "Estrenos YouTube", "Acción", "Terror",
+                "Comedia", "Drama", "Suspenso", "Clásico", "Sci-Fi"
+            )
+            val filtered = remember(movieChannels, movieFilter) {
+                when (movieFilter) {
+                    "Todas" -> movieChannels
+                    "Estrenos YouTube" -> movieChannels.filter { it.group.equals("Películas VOD", ignoreCase = true) }
+                    "Sci-Fi" -> movieChannels.filter { it.name.contains("sci-fi", ignoreCase = true) }
+                    else -> movieChannels.filter { it.name.contains(movieFilter, ignoreCase = true) }
+                }
+            }
+            Column(modifier = Modifier.fillMaxSize()) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(filters, key = { it }) { f ->
+                        CategoryChip(
+                            label = f,
+                            selected = movieFilter == f,
+                            onClick = { onSelectMovieFilter(f) }
+                        )
+                    }
+                }
+                MagisGridSection(
+                    itemsList = filtered,
+                    favoriteIds = state.favoriteIds,
+                    horizontalPad = horizontalPad,
+                    gridMinSize = gridMinSize,
+                    onChannelClick = onChannelClick,
+                    onToggleFavorite = onToggleFavorite
+                )
+            }
+        }
+
+        activeSection == MagisSection.SERIES -> {
+            val filters = listOf("Todas", "Series VOD", "Series", "Novelas", "Comedia", "Anime")
+            val filtered = remember(seriesChannels, seriesFilter) {
+                if (seriesFilter == "Todas") seriesChannels
+                else seriesChannels.filter { it.group.equals(seriesFilter, ignoreCase = true) }
+            }
+            Column(modifier = Modifier.fillMaxSize()) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(filters, key = { it }) { f ->
+                        CategoryChip(
+                            label = f,
+                            selected = seriesFilter == f,
+                            onClick = { onSelectSeriesFilter(f) }
+                        )
+                    }
+                }
+                MagisGridSection(
+                    itemsList = filtered,
+                    favoriteIds = state.favoriteIds,
+                    horizontalPad = horizontalPad,
+                    gridMinSize = gridMinSize,
+                    onChannelClick = onChannelClick,
+                    onToggleFavorite = onToggleFavorite
+                )
+            }
+        }
+
+        activeSection == MagisSection.FAVORITES -> {
+            if (favoriteChannels.isEmpty()) {
+                EmptyStateBox(
+                    icon = "⭐",
+                    title = "Todavía no tenés favoritos",
+                    subtitle = "Tocá la estrella ☆ en cualquier canal, película o serie para guardarlo acá",
+                    ctaLabel = "Explorar Inicio",
+                    onCta = { onNavigate(MagisSection.HOME) }
+                )
+            } else {
+                MagisGridSection(
+                    itemsList = favoriteChannels,
+                    favoriteIds = state.favoriteIds,
+                    horizontalPad = horizontalPad,
+                    gridMinSize = gridMinSize,
+                    onChannelClick = onChannelClick,
+                    onToggleFavorite = onToggleFavorite
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MagisHeroBanner(
+    channel: Channel,
+    isFavorite: Boolean,
+    horizontalPad: androidx.compose.ui.unit.Dp,
+    isCompact: Boolean,
+    onPlay: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    quickChannels: List<Channel>,
+    onQuickPlay: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPad, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Card(
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = VisionColors.SurfaceElevated),
+            border = BorderStroke(1.dp, VisionColors.Border),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                VisionColors.SurfaceElevated,
+                                VisionColors.Primary.copy(alpha = 0.28f),
+                                VisionColors.SurfaceCard
+                            )
+                        )
+                    )
+                    .padding(if (isCompact) 18.dp else 26.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                color = VisionColors.LiveRed,
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = "● EN VIVO",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Black,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                            Surface(
+                                color = VisionColors.Primary.copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = "DESTACADO ARGENTINA",
+                                    color = VisionColors.PrimaryGlow,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = channel.name,
+                            style = if (isCompact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Black,
+                            color = VisionColors.TextPrimary
+                        )
+
+                        Text(
+                            text = "Televisión Argentina en vivo, cine, series y deportes en un solo lugar.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = VisionColors.TextSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = onPlay,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = VisionColors.Primary,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text("▶  Ver Ahora", fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = onToggleFavorite,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, VisionColors.BorderFocused)
+                            ) {
+                                Text(
+                                    text = if (isFavorite) "★ Guardado" else "☆ Favorito",
+                                    color = if (isFavorite) VisionColors.Gold else VisionColors.TextPrimary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
+                    if (!isCompact && !channel.logoUrl.isNullOrBlank()) {
+                        Spacer(Modifier.width(20.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(120.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(VisionColors.Background.copy(alpha = 0.5f))
+                                .padding(14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AsyncImage(
+                                model = channel.logoUrl,
+                                contentDescription = channel.name,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (quickChannels.isNotEmpty()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(quickChannels, key = { "quick_${it.id}" }) { q ->
+                    Surface(
+                        modifier = Modifier
+                            .focusable()
+                            .clickable { onQuickPlay(q.url) },
+                        color = VisionColors.SurfaceCard,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, VisionColors.Border)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(VisionColors.LiveRed)
+                            )
+                            Text(
+                                text = q.name,
+                                color = VisionColors.TextPrimary,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
                             )
                         }
                     }
@@ -257,21 +884,290 @@ fun HomeScreen(
 }
 
 @Composable
-private fun BrandHeader(channelCount: Int) {
+private fun MagisCarouselRow(
+    title: String,
+    badge: String,
+    channels: List<Channel>,
+    favoriteIds: Set<String>,
+    horizontalPad: androidx.compose.ui.unit.Dp,
+    isCompact: Boolean,
+    onSeeAll: () -> Unit,
+    onChannelClick: (String) -> Unit,
+    onToggleFavorite: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPad),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = VisionColors.TextPrimary
+                )
+                Surface(
+                    color = VisionColors.Primary.copy(alpha = 0.2f),
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        text = badge,
+                        color = VisionColors.PrimaryGlow,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            TextButton(onClick = onSeeAll) {
+                Text(
+                    text = "Ver todo →",
+                    color = VisionColors.PrimaryGlow,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = horizontalPad),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(channels, key = { "${title}_${it.id}" }) { ch ->
+                MagisChannelCard(
+                    channel = ch,
+                    isFavorite = ch.id in favoriteIds,
+                    onClick = { onChannelClick(ch.url) },
+                    onToggleFavorite = { onToggleFavorite(ch.id) },
+                    modifier = Modifier.width(if (isCompact) 175.dp else 210.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MagisGridSection(
+    itemsList: List<Channel>,
+    favoriteIds: Set<String>,
+    horizontalPad: androidx.compose.ui.unit.Dp,
+    gridMinSize: androidx.compose.ui.unit.Dp,
+    onChannelClick: (String) -> Unit,
+    onToggleFavorite: (String) -> Unit
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = gridMinSize),
+        contentPadding = PaddingValues(horizontal = horizontalPad, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        items(items = itemsList, key = { it.id }) { ch ->
+            MagisChannelCard(
+                channel = ch,
+                isFavorite = ch.id in favoriteIds,
+                onClick = { onChannelClick(ch.url) },
+                onToggleFavorite = { onToggleFavorite(ch.id) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun MagisChannelCard(
+    channel: Channel,
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var isFocused by remember { mutableStateOf(false) }
+
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.05f else 1f,
+        animationSpec = tween(durationMillis = 160),
+        label = "magis_card_scale"
+    )
+
+    val isVod = channel.group.orEmpty().contains("VOD", ignoreCase = true)
+    val isYouTube = channel.url.contains("youtube.com", ignoreCase = true) ||
+        channel.url.contains("youtu.be", ignoreCase = true)
+
+    Card(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .onFocusChanged { isFocused = it.isFocused }
+            .focusable()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isFocused) VisionColors.SurfaceCardFocused else VisionColors.SurfaceCard
+        ),
+        border = BorderStroke(
+            width = if (isFocused) 2.dp else 1.dp,
+            color = if (isFocused) VisionColors.PrimaryGlow else VisionColors.Border
+        )
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(11.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(104.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(VisionColors.SurfaceElevated, VisionColors.Background)
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (!channel.logoUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = channel.logoUrl,
+                        contentDescription = channel.name,
+                        contentScale = if (isVod) ContentScale.Crop else ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(if (isVod) 0.dp else 10.dp)
+                    )
+                } else {
+                    Text(
+                        text = channel.name.take(2).uppercase(),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = VisionColors.PrimaryGlow,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+
+                // Favorito arriba a la derecha
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .clickable(onClick = onToggleFavorite),
+                    color = Color.Black.copy(alpha = 0.65f),
+                    shape = CircleShape
+                ) {
+                    Text(
+                        text = if (isFavorite) "★" else "☆",
+                        color = if (isFavorite) VisionColors.Gold else Color.White,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
+
+                // Badge arriba a la izquierda (VOD / EN VIVO)
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp),
+                    color = if (isVod) VisionColors.Secondary else VisionColors.LiveRed,
+                    shape = RoundedCornerShape(5.dp)
+                ) {
+                    Text(
+                        text = if (isVod) "VOD" else if (isYouTube) "YT VIVO" else "EN VIVO",
+                        color = if (isVod) Color.Black else Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(9.dp))
+
+            Text(
+                text = channel.group?.takeIf { it.isNotBlank() } ?: "General",
+                color = VisionColors.PrimaryGlow,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(Modifier.height(3.dp))
+
+            Text(
+                text = channel.name,
+                style = MaterialTheme.typography.titleSmall,
+                color = VisionColors.TextPrimary,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun SidebarNavItem(
+    icon: String,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    var isFocused by remember { mutableStateOf(false) }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { isFocused = it.isFocused }
+            .focusable()
+            .clickable(onClick = onClick),
+        color = when {
+            selected -> VisionColors.Primary.copy(alpha = 0.24f)
+            isFocused -> VisionColors.SurfaceCardFocused
+            else -> Color.Transparent
+        },
+        shape = RoundedCornerShape(12.dp),
+        border = when {
+            isFocused -> BorderStroke(1.5.dp, VisionColors.PrimaryGlow)
+            selected -> BorderStroke(1.dp, VisionColors.Primary.copy(alpha = 0.6f))
+            else -> null
+        }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(text = icon, style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = label,
+                color = if (selected || isFocused) Color.White else VisionColors.TextSecondary,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected || isFocused) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun MagisLogoRow(subtitle: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(
-                            VisionColors.Primary,
-                            VisionColors.Accent
-                        )
+                        colors = listOf(VisionColors.Primary, VisionColors.PrimaryGlow)
                     )
                 ),
             contentAlignment = Alignment.Center
@@ -280,27 +1176,27 @@ private fun BrandHeader(channelCount: Int) {
                 text = "V",
                 color = Color.White,
                 fontWeight = FontWeight.Black,
-                style = MaterialTheme.typography.headlineSmall
+                style = MaterialTheme.typography.titleLarge
             )
         }
         Column {
             Text(
-                text = "Vision TV",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
+                text = "VISION TV",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Black,
                 color = VisionColors.TextPrimary
             )
             Text(
-                text = "$channelCount canales disponibles",
-                style = MaterialTheme.typography.bodySmall,
-                color = VisionColors.TextSecondary
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = VisionColors.PrimaryGlow
             )
         }
     }
 }
 
 @Composable
-private fun SearchChannelField(
+private fun MagisSearchBar(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -312,7 +1208,7 @@ private fun SearchChannelField(
         singleLine = true,
         placeholder = {
             Text(
-                text = "🔍  Buscar canal o categoría...",
+                text = "🔍 Buscar canal, película o serie...",
                 color = VisionColors.TextTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -332,23 +1228,24 @@ private fun SearchChannelField(
 }
 
 @Composable
-private fun SettingsHeaderButton(onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = VisionColors.SurfaceElevated,
-            contentColor = VisionColors.TextPrimary
-        )
+private fun CompactIconButton(text: String, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick),
+        color = VisionColors.SurfaceCard,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, VisionColors.Border)
     ) {
         Text(
-            text = "⚙  Ajustes",
-            fontWeight = FontWeight.SemiBold
+            text = text,
+            color = VisionColors.TextPrimary,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
         )
     }
 }
 
-// ============ CATEGORY CHIP ============
 @Composable
 private fun CategoryChip(
     label: String,
@@ -357,167 +1254,67 @@ private fun CategoryChip(
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
-    val bgColor = when {
-        selected -> VisionColors.Primary
-        isFocused -> VisionColors.SurfaceCardFocused
-        else -> VisionColors.SurfaceCard
-    }
-    val textColor = when {
-        selected -> Color.White
-        isFocused -> VisionColors.TextPrimary
-        else -> VisionColors.TextSecondary
-    }
-    val borderColor = when {
-        selected -> VisionColors.PrimaryGlow
-        isFocused -> VisionColors.Primary
-        else -> VisionColors.Border
-    }
-
     Surface(
         modifier = Modifier
             .onFocusChanged { isFocused = it.isFocused }
             .focusable()
             .clickable(onClick = onClick),
-        color = bgColor,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(if (isFocused || selected) 2.dp else 1.dp, borderColor)
+        color = when {
+            selected -> VisionColors.Primary
+            isFocused -> VisionColors.SurfaceCardFocused
+            else -> VisionColors.SurfaceCard
+        },
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(
+            width = if (isFocused || selected) 1.5.dp else 1.dp,
+            color = when {
+                selected -> VisionColors.PrimaryGlow
+                isFocused -> VisionColors.PrimaryGlow
+                else -> VisionColors.Border
+            }
+        )
     ) {
         Text(
             text = label,
-            color = textColor,
+            color = if (selected || isFocused) Color.White else VisionColors.TextSecondary,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected || isFocused) FontWeight.Bold else FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            maxLines = 1
         )
     }
 }
 
-// ============ CHANNEL CARD PREMIUM ============
 @Composable
-private fun PremiumChannelCard(
-    channel: Channel,
-    onClick: () -> Unit
+private fun EmptyStateBox(
+    icon: String,
+    title: String,
+    subtitle: String,
+    ctaLabel: String,
+    onCta: () -> Unit
 ) {
-    var isFocused by remember { mutableStateOf(false) }
-
-    val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.05f else 1f,
-        animationSpec = tween(durationMillis = 180),
-        label = "card_scale"
-    )
-
-    val cardColor = if (isFocused) VisionColors.SurfaceCardFocused else VisionColors.SurfaceCard
-    val borderColor = if (isFocused) VisionColors.PrimaryGlow else VisionColors.Border
-    val borderWidth = if (isFocused) 2.dp else 1.dp
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .onFocusChanged { isFocused = it.isFocused }
-            .focusable()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = cardColor),
-        border = BorderStroke(borderWidth, borderColor)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-
-            // Logo / Imagen del canal
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(100.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                VisionColors.SurfaceElevated,
-                                VisionColors.Surface
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (!channel.logoUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = channel.logoUrl,
-                        contentDescription = channel.name,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize().padding(8.dp)
-                    )
-                } else {
-                    Text(
-                        text = channel.name.take(2).uppercase(),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = VisionColors.Primary,
-                        fontWeight = FontWeight.Black
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Badge categoría + LIVE
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Surface(
-                    color = VisionColors.Primary.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    Text(
-                        text = channel.group?.takeIf { it.isNotBlank() } ?: "General",
-                        color = VisionColors.Primary,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-
-                Spacer(Modifier.size(8.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(VisionColors.LiveRed)
-                    )
-                    Text(
-                        text = "LIVE",
-                        color = VisionColors.LiveRed,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Black
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            // Nombre del canal
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(28.dp)
+        ) {
+            Text(text = icon, style = MaterialTheme.typography.displayMedium)
             Text(
-                text = channel.name,
-                style = MaterialTheme.typography.titleMedium,
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
                 color = VisionColors.TextPrimary,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                lineHeight = MaterialTheme.typography.titleMedium.fontSize * 1.2
+                fontWeight = FontWeight.Bold
             )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = VisionColors.TextSecondary
+            )
+            Spacer(Modifier.height(4.dp))
+            Button(onClick = onCta, shape = RoundedCornerShape(12.dp)) {
+                Text(ctaLabel, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }

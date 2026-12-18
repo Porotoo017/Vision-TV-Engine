@@ -27,10 +27,27 @@ class ChannelRepository @Inject constructor(
 
     fun searchChannels(query: String): Flow<List<Channel>> = channelDao.search(query)
 
-    suspend fun addPlaylist(url: String, name: String): Result<Int> = runCatching {
+    suspend fun clearChannels() = withContext(Dispatchers.IO) {
+        channelDao.deleteAll()
+    }
+
+    suspend fun insertCuratedChannels(channels: List<Channel>) = withContext(Dispatchers.IO) {
+        if (channels.isNotEmpty()) {
+            channelDao.insertAll(channels)
+        }
+    }
+
+    suspend fun addPlaylist(
+        url: String,
+        name: String,
+        filterProvincial: Boolean = false
+    ): Result<Int> = runCatching {
         withContext(Dispatchers.IO) {
             val content = apiService.getPlaylist(url).use { it.string() }
-            val channels = M3UParser.parse(content)
+            var channels = M3UParser.parse(content)
+            if (filterProvincial) {
+                channels = channels.filterNot { CuratedCatalog.isProvincialOrNoise(it.name) }
+            }
             require(channels.isNotEmpty()) {
                 "No se encontraron canales válidos en la lista M3U."
             }
@@ -44,6 +61,25 @@ class ChannelRepository @Inject constructor(
                 )
             )
             channels.size
+        }
+    }
+
+    suspend fun addYouTubeRssFeed(feedUrl: String, sourceName: String): Result<Int> = runCatching {
+        withContext(Dispatchers.IO) {
+            val xml = apiService.getPlaylist(feedUrl).use { it.string() }
+            val items = M3UParser.parseYouTubeRss(xml)
+            if (items.isNotEmpty()) {
+                channelDao.insertAll(items)
+                playlistDao.insert(
+                    Playlist(
+                        name = sourceName,
+                        url = feedUrl,
+                        lastRefreshed = System.currentTimeMillis(),
+                        enabled = true
+                    )
+                )
+            }
+            items.size
         }
     }
 

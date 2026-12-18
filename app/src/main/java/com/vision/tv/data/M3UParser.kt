@@ -11,6 +11,10 @@ object M3UParser {
     private val idRegex = Regex("tvg-id=\"([^\"]*)\"")
     private val nameRegex = Regex("tvg-name=\"([^\"]*)\"")
 
+    private val ytEntryRegex = Regex("""<entry>([\s\S]*?)</entry>""")
+    private val ytVideoIdRegex = Regex("<yt:videoId>([^<]+)</yt:videoId>")
+    private val ytTitleRegex = Regex("""<title>([\s\S]*?)</title>""")
+
     fun parse(inputStream: InputStream): List<Channel> =
         inputStream.bufferedReader().use { parse(it.readText()) }
 
@@ -42,23 +46,87 @@ object M3UParser {
                 val stableId = tvgId?.takeIf { it.isNotBlank() } ?: sha256(urlPart)
                 if (!seenIds.add(stableId)) return@forEach
 
-                val resolvedName = tvgName?.takeIf { it.isNotBlank() }
+                val rawName = tvgName?.takeIf { it.isNotBlank() }
                     ?: name.takeIf { it.isNotBlank() }
                     ?: urlPart
+                val cleanName = rawName.replace("Ⓨ", "").replace("Ⓖ", "").trim()
 
                 channels.add(
                     Channel(
                         id = stableId,
-                        name = resolvedName,
+                        name = cleanName,
                         url = urlPart,
                         logoUrl = logo?.takeIf { it.isNotBlank() },
-                        group = group?.takeIf { it.isNotBlank() } ?: "General"
+                        group = normalizeGroup(group)
                     )
                 )
             }
         }
         return channels
     }
+
+    fun parseYouTubeRss(xml: String): List<Channel> {
+        val items = mutableListOf<Channel>()
+        val seen = HashSet<String>()
+        for (match in ytEntryRegex.findAll(xml)) {
+            val block = match.groupValues[1]
+            val videoId = ytVideoIdRegex.find(block)?.groupValues?.getOrNull(1)?.trim() ?: continue
+            val rawTitle = ytTitleRegex.find(block)?.groupValues?.getOrNull(1)?.trim() ?: continue
+            val title = decodeXml(rawTitle)
+            if (title.contains("#shorts", ignoreCase = true)) continue
+            if (!seen.add(videoId)) continue
+
+            val lower = title.lowercase()
+            val group = if (
+                lower.contains("episodio") ||
+                lower.contains("capítulo") ||
+                lower.contains("capitulo") ||
+                lower.contains("temporada") ||
+                Regex("""t\d+\s*e\d+""").containsMatchIn(lower)
+            ) {
+                "Series VOD"
+            } else {
+                "Películas VOD"
+            }
+
+            items.add(
+                Channel(
+                    id = "yt_vod_$videoId",
+                    name = title,
+                    url = "https://www.youtube.com/watch?v=$videoId",
+                    logoUrl = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
+                    group = group
+                )
+            )
+        }
+        return items
+    }
+
+    fun normalizeGroup(rawGroup: String?): String {
+        val g = rawGroup?.trim().orEmpty()
+        if (g.isBlank() || g.equals("Undefined", ignoreCase = true)) return "General"
+        val lower = g.lowercase()
+        return when {
+            lower.contains("película") || lower.contains("pelicula") || lower.contains("cine") || lower.contains("movie") -> "Películas"
+            lower.contains("serie") || lower.contains("policiaca") || lower.contains("ciencia ficción") || lower.contains("crimen") || lower.contains("investigación") || lower.contains("paranormal") || lower.contains("retro") || lower.contains("south park") -> "Series"
+            lower.contains("novela") -> "Novelas"
+            lower.contains("comedia") || lower.contains("comedy") -> "Comedia"
+            lower.contains("deporte") || lower.contains("sport") -> "Deportes"
+            lower.contains("noticia") || lower.contains("news") -> "Noticias"
+            lower.contains("kid") || lower.contains("infantil") || lower.contains("teen") -> "Infantil"
+            lower.contains("anime") -> "Anime"
+            lower.contains("música") || lower.contains("musica") || lower.contains("music") || lower.contains("mtv") -> "Música"
+            lower.contains("argentina") -> "Argentina"
+            else -> g
+        }
+    }
+
+    private fun decodeXml(s: String): String = s
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
 
     private fun sha256(text: String): String {
         val bytes = MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
