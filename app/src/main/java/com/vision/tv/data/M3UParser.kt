@@ -14,6 +14,11 @@ object M3UParser {
     private val ytVideoIdRegex = Regex("<yt:videoId>([^<]+)</yt:videoId>")
     private val ytTitleRegex = Regex("""<title>([\s\S]*?)</title>""")
 
+    private val promoNoiseKeywords = listOf(
+        "#shorts", "#short", "official trailer", "tráiler oficial", "trailer oficial",
+        "teaser oficial", "official teaser", "próximamente en cines"
+    )
+
     fun parse(inputStream: InputStream): List<Channel> =
         inputStream.bufferedReader().use { parse(it.readText()) }
 
@@ -64,15 +69,17 @@ object M3UParser {
     fun parseYouTubeRss(xml: String, groupOverride: String? = null): List<Channel> {
         val items = mutableListOf<Channel>()
         val seen = HashSet<String>()
+
         for (match in ytEntryRegex.findAll(xml)) {
             val block = match.groupValues[1]
             val videoId = ytVideoIdRegex.find(block)?.groupValues?.getOrNull(1)?.trim() ?: continue
             val rawTitle = ytTitleRegex.find(block)?.groupValues?.getOrNull(1)?.trim() ?: continue
             val title = decodeXml(rawTitle)
-            if (title.contains("#shorts", ignoreCase = true)) continue
+            val lower = title.lowercase()
+
+            if (promoNoiseKeywords.any { lower.contains(it) }) continue
             if (!seen.add(videoId)) continue
 
-            val lower = title.lowercase()
             val group = groupOverride ?: if (
                 lower.contains("episodio") ||
                 lower.contains("capítulo") ||
@@ -90,7 +97,7 @@ object M3UParser {
                     id = "yt_vod_$videoId",
                     name = title,
                     url = "https://www.youtube.com/watch?v=$videoId",
-                    logoUrl = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
+                    logoUrl = "https://i.ytimg.com/vi/$videoId/maxresdefault.jpg",
                     group = group
                 )
             )
@@ -104,6 +111,9 @@ object M3UParser {
         val nameLower = channelName.lowercase()
 
         if (lower.contains("anime") ||
+            nameLower.contains("anime visión") ||
+            nameLower.contains("anime vision") ||
+            nameLower.contains("beyblade") ||
             nameLower.contains("naruto") ||
             nameLower.contains("boruto") ||
             nameLower.contains("one piece") ||
@@ -120,14 +130,24 @@ object M3UParser {
         if (g.isBlank() || g.equals("Undefined", ignoreCase = true)) return "General"
 
         return when {
-            lower.contains("deporte") || lower.contains("sport") || lower.contains("fútbol") || lower.contains("futbol") -> "Deportes"
+            lower.contains("deporte") || lower.contains("sport") || lower.contains("fútbol") || lower.contains("futbol") ||
+                nameLower.contains("barça") || nameLower.contains("manchester city") -> "Deportes"
             lower.contains("noticia") || lower.contains("news") -> "Noticias"
-            lower.contains("documental") || lower.contains("curiosidad") || lower.contains("investigación") || lower.contains("investigacion") || lower.contains("paranormal") || lower.contains("crimen") || lower.contains("cultura") -> "Documentales"
-            lower.contains("kid") || lower.contains("infantil") || lower.contains("teen") || lower.contains("dibujo") || lower.contains("cartoon") -> "Dibujos Animados"
-            lower.contains("película") || lower.contains("pelicula") || lower.contains("cine") || lower.contains("movie") -> "Películas"
+            lower.contains("documental") || lower.contains("curiosidad") || lower.contains("investigación") ||
+                lower.contains("investigacion") || lower.contains("paranormal") || lower.contains("crimen") ||
+                lower.contains("cultura") || lower.contains("historia") || lower.contains("viaje") ||
+                lower.contains("cocina") || lower.contains("naturaleza") || nameLower.contains("bbc earth") ||
+                nameLower.contains("bbc historia") || nameLower.contains("curiosity") -> "Documentales"
+            lower.contains("kid") || lower.contains("infantil") || lower.contains("niño") || lower.contains("nino") ||
+                lower.contains("teen") || lower.contains("dibujo") || lower.contains("cartoon") ||
+                nameLower.contains("bob esponja") || nameLower.contains("clan") || nameLower.contains("mr bean") -> "Dibujos Animados"
+            lower.contains("película") || lower.contains("pelicula") || lower.contains("cine") ||
+                lower.contains("movie") || lower.contains("acción") || lower.contains("accion") -> "Películas"
             lower.contains("novela") -> "Novelas"
             lower.contains("comedia") || lower.contains("comedy") -> "Comedia"
-            lower.contains("serie") || lower.contains("policiaca") || lower.contains("ciencia ficción") || lower.contains("retro") || lower.contains("south park") || lower.contains("reality") || lower.contains("competencia") -> "Series"
+            lower.contains("serie") || lower.contains("policiaca") || lower.contains("ciencia ficción") ||
+                lower.contains("retro") || lower.contains("south park") || lower.contains("reality") ||
+                lower.contains("competencia") || nameLower.contains("bbc series") -> "Series"
             lower.contains("música") || lower.contains("musica") || lower.contains("music") || lower.contains("mtv") -> "Música"
             lower.contains("argentina") -> "Argentina"
             else -> g

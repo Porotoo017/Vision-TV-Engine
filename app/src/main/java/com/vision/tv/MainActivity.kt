@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
                                 crashPrefs.edit().remove("last_crash").apply()
                                 crashBanner = null
                             }) {
-                                Text("Continuar a Vision TV")
+                                Text("Continuar a Velo TV")
                             }
                         }
                     } else {

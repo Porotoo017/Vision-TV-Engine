@@ -1,6 +1,7 @@
 package com.vision.tv.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,14 +19,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -63,21 +72,27 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            OutlinedButton(onClick = onBack, shape = RoundedCornerShape(12.dp)) {
-                Text("← Volver")
+            OutlinedButton(
+                onClick = onBack,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, VisionColors.Border)
+            ) {
+                Icon(Icons.Rounded.ArrowBack, contentDescription = null, tint = VisionColors.TextPrimary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Volver", color = VisionColors.TextPrimary)
             }
 
             Text(
-                text = "Ajustes y Fuentes de TV",
+                text = "Ajustes y Fuentes · Velo TV",
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 color = VisionColors.TextPrimary
             )
 
             Button(
                 onClick = { viewModel.refreshFullMagisCatalog() },
                 enabled = !state.isLoading,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = VisionColors.Primary,
                     contentColor = Color.White
@@ -91,9 +106,12 @@ fun SettingsScreen(
                         color = Color.White
                     )
                     Spacer(modifier = Modifier.width(8.dp))
+                } else {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                 }
                 Text(
-                    "🔄 Actualizar catálogo completo (Argentina + Películas + Series)",
+                    "Actualizar catálogo completo (Argentina + Cine + Series)",
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -113,17 +131,23 @@ fun SettingsScreen(
                     OutlinedButton(
                         onClick = { viewModel.loadArgentinaMain() },
                         enabled = !state.isLoading,
+                        border = BorderStroke(1.dp, VisionColors.Border),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("🇦🇷 Principales Argentina (Free-TV)")
+                        Icon(Icons.Rounded.Tv, contentDescription = null, tint = VisionColors.Gold, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Principales Argentina (Free-TV)", color = VisionColors.TextPrimary)
                     }
 
                     OutlinedButton(
                         onClick = { viewModel.loadPlutoCinemaAndSeries() },
                         enabled = !state.isLoading,
+                        border = BorderStroke(1.dp, VisionColors.Border),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("🎬 Pluto TV Cine & Series AR")
+                        Icon(Icons.Rounded.Movie, contentDescription = null, tint = VisionColors.Gold, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Pluto TV Cine & Series AR", color = VisionColors.TextPrimary)
                     }
                 }
             } else {
@@ -134,17 +158,23 @@ fun SettingsScreen(
                     OutlinedButton(
                         onClick = { viewModel.loadArgentinaMain() },
                         enabled = !state.isLoading,
+                        border = BorderStroke(1.dp, VisionColors.Border),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("🇦🇷 Principales Argentina (Free-TV)")
+                        Icon(Icons.Rounded.Tv, contentDescription = null, tint = VisionColors.Gold, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Principales Argentina (Free-TV)", color = VisionColors.TextPrimary)
                     }
 
                     OutlinedButton(
                         onClick = { viewModel.loadPlutoCinemaAndSeries() },
                         enabled = !state.isLoading,
+                        border = BorderStroke(1.dp, VisionColors.Border),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("🎬 Pluto TV Cine & Series AR")
+                        Icon(Icons.Rounded.Movie, contentDescription = null, tint = VisionColors.Gold, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Pluto TV Cine & Series AR", color = VisionColors.TextPrimary)
                     }
                 }
             }
@@ -152,15 +182,18 @@ fun SettingsScreen(
             OutlinedButton(
                 onClick = { viewModel.loadArgentinaFull() },
                 enabled = !state.isLoading,
+                border = BorderStroke(1.dp, VisionColors.Border),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("📺 Cargar lista completa IPTV-org AR (incluye regionales)")
+                Icon(Icons.Rounded.LiveTv, contentDescription = null, tint = VisionColors.TextSecondary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Cargar lista completa IPTV-org AR (incluye regionales)", color = VisionColors.TextPrimary)
             }
 
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = "Agregar URL M3U personalizada",
+                text = "Agregar lista M3U personalizada",
                 style = MaterialTheme.typography.titleMedium,
                 color = VisionColors.TextPrimary,
                 fontWeight = FontWeight.SemiBold
@@ -174,6 +207,12 @@ fun SettingsScreen(
                 placeholder = { Text("https://ejemplo.com/lista.m3u") },
                 singleLine = true,
                 enabled = !state.isLoading,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = VisionColors.Gold,
+                    unfocusedBorderColor = VisionColors.Border,
+                    focusedTextColor = VisionColors.TextPrimary,
+                    unfocusedTextColor = VisionColors.TextPrimary
+                ),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Uri,
                     imeAction = ImeAction.Done
@@ -186,16 +225,20 @@ fun SettingsScreen(
             Button(
                 onClick = { viewModel.submitPlaylist() },
                 enabled = !state.isLoading,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = VisionColors.Gold,
+                    contentColor = Color.Black
+                ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Agregar lista manual", fontWeight = FontWeight.SemiBold)
+                Text("Agregar lista manual", fontWeight = FontWeight.Bold)
             }
 
             state.message?.let { feedback ->
                 Card(
                     colors = CardDefaults.cardColors(
-                        containerColor = if (state.isError) Color(0xFF5C1A1A) else Color(0xFF143554)
+                        containerColor = if (state.isError) Color(0xFF4A1818) else Color(0xFF142F22)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -210,6 +253,7 @@ fun SettingsScreen(
 
             Card(
                 colors = CardDefaults.cardColors(containerColor = VisionColors.SurfaceElevated),
+                border = BorderStroke(1.dp, VisionColors.Border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -220,10 +264,10 @@ fun SettingsScreen(
                         text = "Fuentes integradas",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = VisionColors.PrimaryGlow
+                        color = VisionColors.Gold
                     )
                     Text(
-                        text = "Incluye señales nacionales verificadas de Argentina, transmisiones oficiales en vivo 24hs, canales FAST de Pluto TV en español y estrenos gratuitos vía YouTube oficial.",
+                        text = "Incluye señales principales de Argentina, deportes con cambio rápido, Samsung TV Plus Español, Pluto TV (AR/MX/ES) y canales oficiales gratuitos de cine, series, documentales, dibujos y animé en YouTube con bloqueo de calidad HD.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = VisionColors.TextSecondary
                     )

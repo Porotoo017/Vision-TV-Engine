@@ -45,16 +45,16 @@ object CuratedCatalog {
     fun argentinaMainChannels(): List<Channel> = listOf(
         // === TV ARGENTINA (PRINCIPALES NACIONALES) ===
         Channel(
-            id = "ar_telefe_hd",
-            name = "Telefe",
-            url = "http://181.224.255.210:8001/play/a0q5",
+            id = "ar_telefe_intl",
+            name = "Telefe Internacional",
+            url = "http://200.115.120.1:8000/play/ca016/index.m3u8",
             logoUrl = "$TV_LOGO_AR/telefe-ar.png",
             group = "Argentina"
         ),
         Channel(
-            id = "ar_telefe_intl",
-            name = "Telefe Internacional",
-            url = "http://200.115.120.1:8000/play/ca016/index.m3u8",
+            id = "ar_telefe_hd",
+            name = "Telefe",
+            url = "http://181.224.255.210:8001/play/a0q5",
             logoUrl = "$TV_LOGO_AR/telefe-ar.png",
             group = "Argentina"
         ),
@@ -280,6 +280,20 @@ object CuratedCatalog {
             group = "Deportes"
         ),
         Channel(
+            id = "dep_tnt_sports_hd_fast",
+            name = "TNT Sports Premium HD",
+            url = "https://play-fulltv.com.ar/playtvpre/tntsportschile.m3u8",
+            logoUrl = "$TV_LOGO_AR/tnt-sports-ar.png",
+            group = "Deportes"
+        ),
+        Channel(
+            id = "dep_espn_premium_hd",
+            name = "ESPN Premium HD",
+            url = "http://45.184.109.10/live/69393EAE6ADBC65A68F942022362A202/116.m3u8",
+            logoUrl = "$TV_LOGO_AR/espn-premium-ar.png",
+            group = "Deportes"
+        ),
+        Channel(
             id = "dep_tnt_sports_ar",
             name = "TNT Sports Premium",
             url = "http://181.78.79.131:8000/play/a0q9",
@@ -298,13 +312,6 @@ object CuratedCatalog {
             name = "ESPN 2",
             url = "http://38.211.118.56:50002/play/a0fa/index.m3u8",
             logoUrl = "$TV_LOGO_AR/espn-2-ar.png",
-            group = "Deportes"
-        ),
-        Channel(
-            id = "dep_espn5_hd",
-            name = "ESPN 5",
-            url = "http://181.78.12.119:16123/play/ch19/index.m3u8",
-            logoUrl = "$TV_LOGO_AR/espn-extra-ar.png",
             group = "Deportes"
         ),
         Channel(
@@ -524,7 +531,7 @@ object CuratedCatalog {
         Channel(
             id = "mov_tcm",
             name = "TCM Clásicos",
-            url = "https://streaming.onnethn.com/TCM_HD/playlist.m3u8",
+            url = "http://45.171.64.30:6060/play/a014/index.m3u8",
             logoUrl = "$TV_LOGO_AR/tcm-ar.png",
             group = "Películas"
         ),
@@ -748,6 +755,51 @@ object CuratedCatalog {
         YouTubeFeedSpec(
             url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCQJZ7iNyu1wBhwmkfB9lS5g",
             name = "Movie Central Español"
+        ),
+        YouTubeFeedSpec(
+            url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCRmOQVwhKusBws7bq-X3mvg",
+            name = "V Íconos del Cine",
+            groupOverride = "Películas VOD"
+        ),
+        YouTubeFeedSpec(
+            url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCfIpfxIk4HbQ-opiDCLapWg",
+            name = "V Superstars Acción",
+            groupOverride = "Películas VOD"
+        ),
+        YouTubeFeedSpec(
+            url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCs2ZtJhw6BZv6fhlWDYq15Q",
+            name = "Frikis Pélis Latino",
+            groupOverride = "Películas VOD"
+        ),
+        YouTubeFeedSpec(
+            url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC_Mju3Zurggt849hYA_y2yQ",
+            name = "PeliCine Español",
+            groupOverride = "Películas VOD"
+        ),
+        YouTubeFeedSpec(
+            url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCAuabZuJSlRsvZl6Sq_FueA",
+            name = "Mundo Película",
+            groupOverride = "Películas VOD"
+        ),
+        YouTubeFeedSpec(
+            url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCu9TRDz6JHIYi-or2QS3Kcw",
+            name = "Montañas de Película",
+            groupOverride = "Películas VOD"
+        ),
+        YouTubeFeedSpec(
+            url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCM8xyRG4dmMoAwm1Sj903zg",
+            name = "BLAZECORE Acción & Sci-Fi",
+            groupOverride = "Películas VOD"
+        ),
+        YouTubeFeedSpec(
+            url = "https://www.youtube.com/feeds/videos.xml?channel_id=UCywr1accxt4U4fJITgEAdCg",
+            name = "Peliquería Latino",
+            groupOverride = "Películas VOD"
+        ),
+        YouTubeFeedSpec(
+            url = "https://www.youtube.com/feeds/videos.xml?channel_id=UC4AkHVCqx5f_N4AABvPxRiQ",
+            name = "Sueños y Pasiones (Drama & Series)",
+            groupOverride = "Series VOD"
         ),
         // Documentales completos en Español (con portada HD)
         YouTubeFeedSpec(

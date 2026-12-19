@@ -36,7 +36,7 @@ class VisionTVApplication : Application(), ImageLoaderFactory {
             .readTimeout(20, TimeUnit.SECONDS)
             .addInterceptor { chain ->
                 val req = chain.request().newBuilder()
-                    .header("User-Agent", "VisionTV/2.1 (Android)")
+                    .header("User-Agent", "VeloTV/3.0 (Android)")
                     .build()
                 chain.proceed(req)
             }
