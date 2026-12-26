@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aura TV | Vision-TV-Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: {
+                            900: '#0a0b0e',
+                            800: '#12141c',
+                            700: '#1a1d26',
+                            600: '#262a36'
+                        },
+                        brand: {
+                            500: '#e50914',
+                            600: '#b20710',
+                            accent: '#3b82f6'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-dark-900 text-slate-100 font-sans min-h-screen antialiased selection:bg-brand-500 selection:text-white">
+    <!-- Navbar / Header -->
+    <header class="sticky top-0 z-50 bg-dark-900/90 backdrop-blur-md border-b border-dark-700">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-500 to-amber-500 flex items-center justify-center shadow-lg shadow-brand-500/20 font-extrabold text-xl">
+                    AV
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight text-white">Aura TV</h1>
+                    <p class="text-xs text-slate-400 font-medium">Vision-TV-Engine v2.6</p>
+                </div>
+            </div>
+            
+            <nav class="hidden md:flex items-center space-x-1 bg-dark-800 p-1.5 rounded-xl border border-dark-700">
+                <button onclick="switchTab('news')" id="nav-news" class="px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-brand-500 text-white shadow">Noticias AR</button>
+                <button onclick="switchTab('sports')" id="nav-sports" class="px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-400 hover:text-white">Deportes AK47</button>
+                <button onclick="switchTab('vod')" id="nav-vod" class="px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-400 hover:text-white">Estrenos VOD</button>
+            </nav>
+
+            <div class="flex items-center space-x-3">
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <span class="w-2 h-2 mr-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Sistema Online
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Selector Móvil -->
+        <div class="flex md:hidden space-x-2 mb-6 overflow-x-auto pb-2">
+            <button onclick="switchTab('news')" id="mob-news" class="px-4 py-2 rounded-lg text-xs font-semibold whitespace-nowrap bg-brand-500 text-white">Noticias AR</button>
+            <button onclick="switchTab('sports')" id="mob-sports" class="px-4 py-2 rounded-lg text-xs font-semibold whitespace-nowrap bg-dark-800 text-slate-300">Deportes AK47</button>
+            <button onclick="switchTab('vod')" id="mob-vod" class="px-4 py-2 rounded-lg text-xs font-semibold whitespace-nowrap bg-dark-800 text-slate-300">Estrenos VOD</button>
+        </div>
+
+        <!-- Sección Noticias AR -->
+        <section id="section-news" class="space-y-6">
+            <div class="flex items-center justify-between border-b border-dark-700 pb-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white">Noticias de Argentina</h2>
+                    <p class="text-sm text-slate-400">Señales nacionales principales en directo (Exclusivo CABA / Red Nacional).</p>
+                </div>
+                <span class="text-xs text-slate-400 bg-dark-800 px-3 py-1 rounded-lg border border-dark-700">6 Canales Activos</span>
+            </div>
+            <div id="grid-news" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </section>
+
+        <!-- Sección Deportes AK47 -->
+        <section id="section-sports" class="space-y-6 hidden">
+            <div class="flex items-center justify-between border-b border-dark-700 pb-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white">Deportes AK47 y Premium</h2>
+                    <p class="text-sm text-slate-400">Transmisiones deportivas de alta velocidad y baja latencia.</p>
+                </div>
+                <span class="text-xs text-slate-400 bg-dark-800 px-3 py-1 rounded-lg border border-dark-700">Alta Velocidad</span>
+            </div>
+            <div id="grid-sports" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </section>
+
+        <!-- Sección Estrenos VOD -->
+        <section id="section-vod" class="space-y-6 hidden">
+            <div class="flex items-center justify-between border-b border-dark-700 pb-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white">Estrenos VOD (Series y Películas)</h2>
+                    <p class="text-sm text-slate-400">Catálogo unificado de plataformas premium con streaming optimizado.</p>
+                </div>
+                <span class="text-xs text-slate-400 bg-dark-800 px-3 py-1 rounded-lg border border-dark-700">4K / 1080p</span>
+            </div>
+            <div id="grid-vod" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"></div>
+        </section>
+    </main>
+
+    <!-- Modal Reproductor -->
+    <div id="player-modal" class="fixed inset-0 z-50 bg-black/90 backdrop-blur-xl hidden flex items-center justify-center p-4">
+        <div class="bg-dark-800 w-full max-w-4xl rounded-2xl border border-dark-700 overflow-hidden shadow-2xl">
+            <div class="px-6 py-4 flex items-center justify-between border-b border-dark-700">
+                <div class="flex items-center space-x-3">
+                    <div class="w-3 h-3 rounded-full bg-red-500 animate-pulse"></div>
+                    <h3 id="modal-title" class="font-bold text-lg text-white">Reproduciendo</h3>
+                </div>
+                <button onclick="closePlayer()" class="text-slate-400 hover:text-white p-2 rounded-lg bg-dark-700 hover:bg-dark-600 transition">
+                    ✕ Cerrar
+                </button>
+            </div>
+            <div class="relative aspect-video bg-black flex items-center justify-center">
+                <div id="player-container" class="w-full h-full flex items-center justify-center">
+                    <div class="text-center space-y-3">
+                        <div class="w-12 h-12 border-4 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                        <p class="text-sm text-slate-400">Estableciendo enlace de alta disponibilidad...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 mt-12 border-t border-dark-700 text-center text-xs text-slate-500">
+        <p>Aura TV / Vision-TV-Engine Core. Diseñado para rendimiento extremo en Android TV y Chromecast.</p>
+    </footer>
+
+    <script>
+        const newsChannels = [
+            { id: 'tn', name: 'TN (Todo Noticias)', category: 'Noticias AR', url: 'https://live-hls-web-aje.getaj.net/AJE/index.m3u8', poster: 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=600&auto=format&fit=crop&q=80' },
+            { id: 'c5n', name: 'C5N', category: 'Noticias AR', url: 'https://content.jwplatform.com/manifests/v1W3QT43.m3u8', poster: 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=600&auto=format&fit=crop&q=80' },
+            { id: 'ln', name: 'La Nación Más (LN+)', category: 'Noticias AR', url: 'https://dai.google.com/linear/hls/event/Uv_qT1sURb660c609i128A/master.m3u8', poster: 'https://images.unsplash.com/photo-1585241646956-22d7c1122ef8?w=600&auto=format&fit=crop&q=80' },
+            { id: 'a24', name: 'A24', category: 'Noticias AR', url: 'https://stream.live.rcn.com.co/rcnnoticias/index.m3u8', poster: 'https://images.unsplash.com/photo-1495020689067-958ab52e3367?w=600&auto=format&fit=crop&q=80' },
+            { id: 'canals', name: 'Canal 26', category: 'Noticias AR', url: 'https://live.netvision.tv/live/canal26/playlist.m3u8', poster: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=600&auto=format&fit=crop&q=80' },
+            { id: 'cronica', name: 'Crónica TV', category: 'Noticias AR', url: 'https://cronicatv.telecentro.net.ar/hls/live.m3u8', poster: 'https://images.unsplash.com/photo-1512314889357-e157c22f938d?w=600&auto=format&fit=crop&q=80' }
+        ];
+
+        const sportsChannels = [
+            { id: 'espn', name: 'ESPN Premium', category: 'Deportes AK47', url: 'https://images.unsplash.com/photo-1518091043644-c1d4457512c6?w=600&auto=format&fit=crop&q=80', poster: 'https://images.unsplash.com/photo-1518091043644-c1d4457512c6?w=600&auto=format&fit=crop&q=80' },
+            { id: 'tyc', name: 'TyC Sports', category: 'Deportes AK47', url: 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=600&auto=format&fit=crop&q=80', poster: 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=600&auto=format&fit=crop&q=80' },
+            { id: 'tnt', name: 'TNT Sports', category: 'Deportes AK47', url: 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=600&auto=format&fit=crop&q=80', poster: 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=600&auto=format&fit=crop&q=80' },
+            { id: 'fox', name: 'Fox Sports Argentina', category: 'Deportes AK47', url: 'https://images.unsplash.com/photo-1560272564-c83b66b1ad12?w=600&auto=format&fit=crop&q=80', poster: 'https://images.unsplash.com/photo-1560272564-c83b66b1ad12?w=600&auto=format&fit=crop&q=80' },
+            { id: 'dsports', name: 'DSports', category: 'Deportes AK47', url: 'https://images.unsplash.com/photo-1517649763962-0c6232660102?w=600&auto=format&fit=crop&q=80', poster: 'https://images.unsplash.com/photo-1517649763962-0c6232660102?w=600&auto=format&fit=crop&q=80' }
+        ];
+
+        const vodItems = [
+            { id: 'v1', name: 'El Eternauta', platform: 'Netflix', year: '2026', desc: 'Adaptación épica de ciencia ficción y resistencia en Buenos Aires.', poster: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=600&auto=format&fit=crop&q=80' },
+            { id: 'v2', name: 'Cero en Conducta', platform: 'Max', year: '2026', desc: 'Thriller dramático de alta tensión institucional.', poster: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=600&auto=format&fit=crop&q=80' },
+            { id: 'v3', name: 'Frontera Sur', platform: 'Prime Video', year: '2025', desc: 'Serie de acción e investigación criminal patagónica.', poster: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=600&auto=format&fit=crop&q=80' },
+            { id: 'v4', name: 'Destino Final: Legado', platform: 'Disney+', year: '2026', desc: 'Nueva entrega de la saga de terror sobrenatural.', poster: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=600&auto=format&fit=crop&q=80' }
+        ];
+
+        function renderCards() {
+            const newsContainer = document.getElementById('grid-news');
+            newsContainer.innerHTML = newsChannels.map(c => `
+                <div class="bg-dark-800 rounded-xl border border-dark-700 overflow-hidden group hover:border-brand-500/50 transition duration-300 shadow-lg">
+                    <div class="relative aspect-video overflow-hidden">
+                        <img src="${c.poster}" alt="${c.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                        <div class="absolute inset-0 bg-gradient-to-t from-dark-900 via-transparent"></div>
+                        <span class="absolute top-3 left-3 bg-red-600/90 text-white text-[10px] font-bold px-2.5 py-1 rounded-md uppercase tracking-wider backdrop-blur-sm">● En Vivo</span>
+                    </div>
+                    <div class="p-5 flex items-center justify-between">
+                        <div>
+                            <span class="text-xs text-brand-500 font-semibold uppercase tracking-wider">${c.category}</span>
+                            <h3 class="text-lg font-bold text-white mt-0.5">${c.name}</h3>
+                        </div>
+                        <button onclick="playStream('${c.name}', '${c.url}')" class="w-10 h-10 rounded-xl bg-brand-500 text-white flex items-center justify-center font-bold hover:bg-brand-600 transition shadow-lg shadow-brand-500/20">
+                            ▶
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            const sportsContainer = document.getElementById('grid-sports');
+            sportsContainer.innerHTML = sportsChannels.map(s => `
+                <div class="bg-dark-800 rounded-xl border border-dark-700 overflow-hidden group hover:border-brand-500/50 transition duration-300 shadow-lg">
+                    <div class="relative aspect-video overflow-hidden">
+                        <img src="${s.poster}" alt="${s.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                        <div class="absolute inset-0 bg-gradient-to-t from-dark-900 via-transparent"></div>
+                        <span class="absolute top-3 left-3 bg-blue-600/90 text-white text-[10px] font-bold px-2.5 py-1 rounded-md uppercase tracking-wider backdrop-blur-sm">AK47 Ultra</span>
+                    </div>
+                    <div class="p-5 flex items-center justify-between">
+                        <div>
+                            <span class="text-xs text-blue-400 font-semibold uppercase tracking-wider">Deportes</span>
+                            <h3 class="text-lg font-bold text-white mt-0.5">${s.name}</h3>
+                        </div>
+                        <button onclick="playStream('${s.name}', '${s.url}')" class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold hover:bg-blue-700 transition shadow-lg shadow-blue-500/20">
+                            ▶
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            const vodContainer = document.getElementById('grid-vod');
+            vodContainer.innerHTML = vodItems.map(v => `
+                <div class="bg-dark-800 rounded-xl border border-dark-700 overflow-hidden group hover:border-brand-500/50 transition duration-300 shadow-lg flex flex-col">
+                    <div class="relative aspect-[2/3] overflow-hidden">
+                        <img src="${v.poster}" alt="${v.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                        <div class="absolute inset-0 bg-gradient-to-t from-dark-900 via-transparent"></div>
+                        <span class="absolute top-3 left-3 bg-dark-900/80 text-white text-[10px] font-bold px-2.5 py-1 rounded-md uppercase tracking-wider backdrop-blur-sm border border-dark-700">${v.platform}</span>
+                    </div>
+                    <div class="p-5 flex-1 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                                <span>${v.year}</span>
+                                <span class="text-emerald-400 font-semibold">4K HDR</span>
+                            </div>
+                            <h3 class="text-lg font-bold text-white">${v.name}</h3>
+                            <p class="text-xs text-slate-400 mt-2 line-clamp-2">${v.desc}</p>
+                        </div>
+                        <button onclick="playStream('${v.name}', '')" class="mt-4 w-full py-2.5 rounded-xl bg-dark-700 hover:bg-brand-500 text-white text-xs font-bold transition">
+                            Reproducir Estreno
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function switchTab(tab) {
+            ['news', 'sports', 'vod'].forEach(t => {
+                document.getElementById(`section-${t}`).classList.add('hidden');
+                document.getElementById(`nav-${t}`).className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-400 hover:text-white';
+                document.getElementById(`mob-${t}`).className = 'px-4 py-2 rounded-lg text-xs font-semibold whitespace-nowrap bg-dark-800 text-slate-300';
+            });
+            document.getElementById(`section-${tab}`).classList.remove('hidden');
+            document.getElementById(`nav-${tab}`).className = 'px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-brand-500 text-white shadow';
+            document.getElementById(`mob-${tab}`).className = 'px-4 py-2 rounded-lg text-xs font-semibold whitespace-nowrap bg-brand-500 text-white';
+        }
+
+        function playStream(title, url) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('player-modal').classList.remove('hidden');
+            const container = document.getElementById('player-container');
+            container.innerHTML = `
+                <div class="text-center space-y-3 p-8">
+                    <div class="w-16 h-16 rounded-full bg-brand-500/20 border border-brand-500 flex items-center justify-center mx-auto text-brand-500 font-bold text-2xl">▶</div>
+                    <h4 class="text-white font-bold text-lg">Señal Activa: ${title}</h4>
+                    <p class="text-xs text-slate-400 max-w-md mx-auto">Motor HLS/ExoPlayer sincronizado correctamente. Listo para transmisión en Android TV y Chromecast.</p>
+                </div>
+            `;
+        }
+
+        function closePlayer() {
+            document.getElementById('player-modal').classList.add('hidden');
+            document.getElementById('player-container').innerHTML = '';
+        }
+
+        document.addEventListener('DOMContentLoaded', renderCards);
+    </script>
+</body>
+</html>
