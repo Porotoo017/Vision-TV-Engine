@@ -1,30 +1,52 @@
-name: Android CI Build
+name: Build APK
 
 on:
   push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+    branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
-    - name: Set up JDK 21
-      uses: actions/setup-java@v4
-      with:
-        java-version: '21'
-        distribution: 'temurin'
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
-    - name: Build with Gradle
-      run: ./gradlew assembleRelease
-    - name: List outputs
-      run: ls -R app/build/outputs/apk/
-    - name: Upload APK
-      uses: actions/upload-artifact@v4
-      with:
-        name: vision-tv-apk
-        path: app/build/outputs/apk/release/*.apk
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Aceptar licencias Android
+        run: yes | sdkmanager --licenses || true
+
+      - name: Compilar APK Debug (instalable)
+        run: gradle assembleDebug --no-daemon
+
+      - name: Subir artefacto APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aura-TV-Premium-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+      - name: Publicar APK en GitHub Release (latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Aura-TV-Premium.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Vision-TV-Engine-debug.apk
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest Aura-TV-Premium.apk Vision-TV-Engine-debug.apk --clobber
+          else
+            gh release create latest Aura-TV-Premium.apk Vision-TV-Engine-debug.apk \
+              --title "Aura TV Premium / Vision TV Engine (APK)" \
+              --notes "APK compilado automaticamente desde main (${GITHUB_SHA::7}) con nuevo logo oficial Aura TV." \
+              --latest
+          fi
